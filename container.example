@@ -12,5 +12,5 @@ TAILSCALE_VOLUMES=${CONTAINER_NAME}-tailscale:/var/lib/tailscale
 
 #repeat-group: ADDITIONAL_LINE suffix02 ADDITIONAL_LINE
 #repeat-freeform: ADDITIONAL_LINE
-#default-preset: ShmSize=512m
-ADDITIONAL_LINE=ShmSize=512m
+#default-preset: ShmSize=0
+ADDITIONAL_LINE=ShmSize=0

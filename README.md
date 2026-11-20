@@ -47,6 +47,8 @@ Nach Freigabe kann der Bot über SOCKS5 auf `127.0.0.1:1055` die für sein Gerä
 
 Ein separater, rootloser Netzwerk-Namespace verwendet den physischen IPv4-Uplink. Der Starter richtet darin die Firewall ein, bevor er den Bot startet. Freigegeben sind öffentliches HTTP, HTTPS und HTTP/3 sowie DNS zu 1.1.1.1 und 9.9.9.9. Private Adressen, der Tailscale-Adressbereich, Link-Local, lokale Routen und ausgehendes SSH sind gesperrt. IPv6 ist auf den containerinternen Loopback beschränkt. Es werden keine Ports auf dem Host veröffentlicht.
 
+Der Starter setzt standardmäßig kein RAM-Limit. Mit `ShmSize=0` kann der gemeinsam genutzte Speicher unter `/dev/shm` nach Bedarf wachsen.
+
 Der Bot läuft als UID 1000 mit aktivem seccomp und NoNewPrivs. Chromium verwendet für seine eigene Sandbox die Capability SYS_CHROOT im Container.
 
 Die Beschränkungen gelten für den Start mit `./run`. Die bereits auf dem Host installierte Anwendung hat weiterhin die Rechte ihres Host-Benutzers.

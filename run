@@ -184,7 +184,7 @@ done
 podman run --rm --cidfile "$state/app.cid" --name "$name" \
     --userns=keep-id:uid=1000,gid=1000 --user=1000:1000 --network="container:$network" \
     --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
-    --read-only --shm-size=512m "${extra_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
+    --read-only --shm-size=0 "${extra_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
     -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
     -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &
 app_client=$!
