@@ -1,6 +1,6 @@
 # Grok Bot auf Fedora 45
 
-GitHub Actions baut das private x86-64-Image `ghcr.io/safrano9999/safrano9999-grokbot:1.0.3`. Der Container verwendet dieselbe digestgebundene Fedora-Basis wie `fedora45-ai-safrano9999`. Grok Bot 1.0.3 stammt aus dem signierten RPM-Repository des Herstellers.
+GitHub Actions baut das private x86-64-Image `ghcr.io/safrano9999/safrano9999-grokbot:latest`. Jeder erfolgreiche Image-Build erhält einen festen Tag nach `YYYY.MM.N`. Der Zähler beginnt jeden UTC-Kalendermonat bei 1. `latest` verweist zusätzlich auf dasselbe Image und ist das Preset für neue Konfigurationen. Der Container verwendet dieselbe digestgebundene Fedora-Basis wie `fedora45-ai-safrano9999`. Grok Bot 1.0.3 stammt aus dem signierten RPM-Repository des Herstellers.
 
 ## Werkzeuge
 
@@ -12,7 +12,7 @@ Auf einem Linux-Desktop mit Rootless Podman, pasta, KWin Wayland, nftables, ipro
 
 ```bash
 podman login ghcr.io
-podman pull ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
+podman pull ghcr.io/safrano9999/safrano9999-grokbot:latest
 ./config.sh
 ./run
 ```

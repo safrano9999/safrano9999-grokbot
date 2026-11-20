@@ -1,5 +1,6 @@
 #container-command: image
-IMAGE=ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
+#default-preset: ghcr.io/safrano9999/safrano9999-grokbot:latest
+IMAGE=ghcr.io/safrano9999/safrano9999-grokbot:latest
 CONTAINER_NAME=safrano9999-grokbot
 
 #default-preset: ${CONTAINER_NAME}-home:/home/bot
