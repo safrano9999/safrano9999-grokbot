@@ -90,6 +90,8 @@ add_shared_folder() {
 extra_args=()
 while IFS='=' read -r key entry || [[ -n $key ]]; do
     if [[ $key =~ ^SHARED_FOLDER(_[0-9]+)?$ ]]; then
+        # A template suggestion becomes a bind mount once saved in container.conf.
+        [[ $settings == "$directory/container.conf" ]] || continue
         add_shared_folder "$key" "$entry"
         continue
     fi

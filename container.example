@@ -17,4 +17,5 @@ ADDITIONAL_LINE=
 # Optionaler Host-Ordner, einzeln oder als Hostpfad:/share/Ziel[:ro|rw].
 #repeat-group: SHARED_FOLDER suffix02 SHARED_FOLDER
 #repeat-freeform: SHARED_FOLDER
-SHARED_FOLDER=
+#default-preset: ~/grokbot-share:/share:rw
+SHARED_FOLDER=~/grokbot-share:/share:rw
