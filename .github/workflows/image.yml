@@ -20,9 +20,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Build and check image
         run: |
-          docker build -f Containerfile --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          docker build -f Containerfile --cache-from "type=registry,ref=$IMAGE:latest" \
+            --build-arg BUILDKIT_INLINE_CACHE=1 --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
           docker run --rm --network none --entrypoint bash "$IMAGE:$GITHUB_SHA" -ec '
             test "$(id -u)" = 1000
@@ -72,7 +77,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$GITHUB_SHA"
           package=${GITHUB_REPOSITORY#*/}
           tag=$(gh api --paginate "users/$GITHUB_REPOSITORY_OWNER/packages/container/$package/versions?per_page=100" \
