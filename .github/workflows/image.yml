@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - name: Build and check image
         run: |
-          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          docker build -f Containerfile --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
           docker run --rm --network none --entrypoint bash "$IMAGE:$GITHUB_SHA" -ec '
             test "$(id -u)" = 1000
