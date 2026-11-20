@@ -63,8 +63,14 @@ jobs:
               test "$(xdg-mime query default "$mime")" = "$browser"
             done
             test "$(xdg-mime query default x-scheme-handler/grokbot)" = grok-bot.desktop
-            timeout 60s firefox --headless --screenshot /tmp/firefox.png about:blank
-            test -s /tmp/firefox.png
+            for codepoint in 1f44d 2764; do
+              fc-list ":family=Noto Color Emoji:color=true:charset=$codepoint" family | grep -F "Noto Color Emoji"
+            done
+            echo "<meta charset=utf-8><style>*{margin:0}span{display:inline-block;width:100px;font:48px sans-serif}</style><span>👍</span><span>❤️</span>" > /tmp/emoji.html
+            timeout 60s firefox --headless --window-size 400,200 --screenshot /tmp/firefox.png file:///tmp/emoji.html
+            for left in 0 100; do
+              test "$(magick /tmp/firefox.png -crop "100x90+${left}+0" +repage -fx "max(r,max(g,b))-min(r,min(g,b))" -format "%[fx:maxima>0.25]" info:)" = 1
+            done
             python3 -m pip --version
             node -e "console.log(process.version)"
             npm --version

@@ -7,3 +7,13 @@ GROKBOT_WORKDIR=~/.grokbot
 #choices: firefox chromium
 #default-preset: firefox
 GROKBOT_DEFAULT_BROWSER=firefox
+
+# Zeitzone des Bot-Desktops. CE(S)T folgt der Zeitumstellung in Wien.
+#choices: UTC CE(S)T UTC+X
+#default-preset: UTC
+GROKBOT_TIMEZONE=UTC
+
+# Fester Abstand zu UTC in ganzen Stunden (-12 bis +14).
+#when: GROKBOT_TIMEZONE=UTC+X
+#default-preset: +1
+GROKBOT_UTC_OFFSET=+1

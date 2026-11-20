@@ -25,7 +25,7 @@ RUN curl -fLsS --retry 3 https://github.com/herdrdev/herdr/releases/download/v0.
 
 # Install both browsers together, immediately below the Grok Bot package.
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
-    dnf -y --setopt=install_weak_deps=False install chromium firefox
+    dnf -y --setopt=install_weak_deps=False install chromium firefox google-noto-color-emoji-fonts
 
 # Keep the versioned Grok package above the browser binaries.
 ARG GROK_VERSION=1.2.3-1
