@@ -4,7 +4,7 @@ GitHub Actions baut das private x86-64-Image `ghcr.io/safrano9999/safrano9999-gr
 
 ## Werkzeuge
 
-Für Code und Daten enthält das Image Git, GitHub CLI (`gh`), jq, ripgrep, Python 3 mit pip und Node.js mit npm. Für Dokumente und Medien sind Poppler, qpdf, Pandoc, LibreOffice (Writer, Calc und Impress mit `--headless`), ImageMagick und Fedoras `ffmpeg-free` enthalten. Die verfügbaren FFmpeg-Codecs folgen dem Fedora-Paket.
+Für Code und Daten enthält das Image Git, GitHub CLI (`gh`), jq, ripgrep, Python 3 mit pip und Node.js mit npm, Herdr 0.9.5 und den Chromium-Browser. Für Dokumente und Medien sind Poppler, qpdf, Pandoc, LibreOffice (Writer, Calc und Impress mit `--headless`), ImageMagick und Fedoras `ffmpeg-free` enthalten. Die verfügbaren FFmpeg-Codecs folgen dem Fedora-Paket.
 
 ## Desktop starten
 
@@ -22,6 +22,16 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 
 Der angegebene Ordner ist unter `/work` schreibbar. Ein eigenes Podman-Volume namens `safrano9999-grokbot-home` speichert das Bot-Profil. Wähle einen Arbeitsordner, dessen Inhalt der Bot lesen, verändern und über das Internet übertragen darf. Der Starter reicht das Host-Home, den Sitzungsbus, SSH-Agent, X11- und Tailscale-Sockets nicht durch.
+
+## Eigener Tailscale-Knoten
+
+`GROKBOT_TAILSCALE=1` in der lokalen `.env` startet beim nächsten `./run` einen Userspace-Daemon. Die Voreinstellung ist `0`. Benutzername, SSH-Agent und Tailscale-Anmeldung des Hosts werden nicht übernommen. Die Geräteidentität bleibt im Bot-Profil erhalten. Zum Anmelden während des Betriebs:
+
+```bash
+podman exec -it safrano9999-grokbot tailscale --socket=/run/bot/tailscaled.sock up --hostname=safrano9999-grokbot --accept-routes=false --accept-dns=false --shields-up
+```
+
+Nach Freigabe kann der Bot über SOCKS5 auf `127.0.0.1:1055` die für sein Gerät erlaubten Tailnet-Ziele erreichen. Das schließt Hosts mit SSH-Zugang ein, falls deine Tailnet-Regeln das erlauben. Weise dem Bot eine eigene, entsprechend eingeschränkte Gerätefreigabe zu. Der Daemon benötigt weder ein TUN-Gerät noch Netzwerk-Adminrechte. Zum dauerhaft wirksamen Entzug den Container-Knoten in der Tailscale-Administration entfernen.
 
 ## Netzwerk
 

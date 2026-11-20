@@ -7,6 +7,12 @@ work=${1:-}
 if [[ -z $work && -f $directory/.env ]]; then
     work=$(sed -n 's/^GROKBOT_WORKDIR=//p' "$directory/.env" | tail -n 1)
 fi
+tailscale_mode=0
+if [[ -f $directory/.env ]]; then
+    tailscale_mode=$(sed -n 's/^GROKBOT_TAILSCALE=//p' "$directory/.env" | tail -n 1)
+    tailscale_mode=${tailscale_mode:-0}
+fi
+[[ $tailscale_mode == 0 || $tailscale_mode == 1 ]] || fail "GROKBOT_TAILSCALE muss 0 oder 1 sein."
 [[ -n $work && -d $work ]] || fail "Arbeitsordner mit ./config.sh konfigurieren oder als Argument angeben."
 [[ $EUID != 0 ]] || fail "Bitte als Desktop-Benutzer starten."
 work=$(realpath -e -- "$work")
@@ -95,7 +101,7 @@ for ((i=0; i<100; i++)); do
 done
 [[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
 # Chromium uses chroot inside its own namespace to sandbox renderer processes.
-podman run --rm --cidfile "$state/app.cid" --name safrano9999-grokbot \
+podman run --rm --cidfile "$state/app.cid" --name safrano9999-grokbot --env "GROKBOT_TAILSCALE=$tailscale_mode" \
     --userns=keep-id:uid=1000,gid=1000 --user=1000:1000 --network="container:$network" \
     --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
     --read-only --shm-size=512m -v "$state/bot-runtime:/run/bot:rw" \

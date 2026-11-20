@@ -1,2 +1,4 @@
 *
 !grok-bot.repo
+!tailscale.repo
+!start-grokbot

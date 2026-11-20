@@ -2,7 +2,7 @@ name: Fedora Grok Bot
 on:
   push:
     branches: [main]
-    paths: [Containerfile, grok-bot.repo, .dockerignore, .github/workflows/image.yml]
+    paths: [Containerfile, grok-bot.repo, tailscale.repo, start-grokbot, .dockerignore, .github/workflows/image.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,9 +28,12 @@ jobs:
             test "$(id -u)" = 1000
             test "$(rpm -q --qf "%{VERSION}" grok-bot)" = 1.0.3
             test -x /usr/bin/grok-bot
-            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg; do
+            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser; do
               command -v "$tool"
             done
+            herdr --version
+            tailscale version
+            chromium-browser --version
             python3 -m pip --version
             node -e "console.log(process.version)"
             npm --version
