@@ -22,14 +22,14 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
 | Vorlage | Lokale Datei | Inhalt |
 | --- | --- | --- |
 | `env.example` | `.env` | Tailscale-Schalter und optionaler, verdeckt abgefragter `TS_AUTHKEY` |
-| `config.conf_example` | `config.conf` | Host-Arbeitsordner |
+| `config.conf_example` | `config.conf` | Host-Arbeitsordner, Vorgabe `~/.grokbot` |
 | `container.example` | `container.conf` | Image, Containername, Named Volumes und wiederholbare `ADDITIONAL_LINE` |
 
 `./run "/pfad/zum/arbeitsordner"` überschreibt den konfigurierten Bind-Mount für einen Start. Der Desktop-Starter verarbeitet `ADDITIONAL_LINE`, `ADDITIONAL_LINE_02` usw. in Dateireihenfolge. Unterstützt sind `ShmSize`, `PidsLimit`, `Memory`, `Ulimit`, `Label`, `Pull`, `Environment=NAME=WERT`, `Annotation`, `HostName`, `Timezone`, `StopTimeout`, `LogDriver` und `LogOpt`, zum Beispiel `ADDITIONAL_LINE_02=PidsLimit=1024`. Unbekannte Direktiven führen vor dem Start zu einer Fehlermeldung. Der Konfigurator verwendet für diesen Desktop den Modus `--settings-only`. Das Netzwerk und der Wayland-Compositor werden bei jedem Start durch `./run` eingerichtet.
 
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 
-Der angegebene Ordner ist unter `/work` schreibbar. Ein eigenes Podman-Volume namens `safrano9999-grokbot-home` speichert das Bot-Profil. Wähle einen Arbeitsordner, dessen Inhalt der Bot lesen, verändern und über das Internet übertragen darf. Der Starter reicht das Host-Home, den Sitzungsbus, SSH-Agent, X11- und Tailscale-Sockets nicht durch.
+Der Starter bindet standardmäßig den gesamten vorhandenen Ordner `~/.grokbot` des startenden Benutzers schreibbar unter `/work` ein. Damit sind dort auch die Einstellungen und die Datei `local-exec-daemon-credential.json` der nativen Installation für den Bot zugänglich. Ein eigenes Podman-Volume namens `safrano9999-grokbot-home` speichert das Bot-Profil. Wähle einen Arbeitsordner, dessen Inhalt der Bot lesen, verändern und über das Internet übertragen darf. Der Starter reicht das Host-Home, den Sitzungsbus, SSH-Agent, X11- und Tailscale-Sockets nicht durch.
 
 ## Eigener Tailscale-Knoten
 

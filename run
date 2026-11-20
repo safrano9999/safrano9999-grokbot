@@ -11,6 +11,8 @@ read_setting() {
 }
 work=${1:-$(read_setting "$directory/config.conf" GROKBOT_WORKDIR)}
 if [[ -z $work ]]; then work=$(read_setting "$directory/.env" GROKBOT_WORKDIR); fi
+if [[ -z $work ]]; then work=$(read_setting "$directory/config.conf_example" GROKBOT_WORKDIR); fi
+if [[ $work == '~/'* ]]; then work="$HOME/${work:2}"; fi
 tailscale_mode=$(read_setting "$directory/.env" GROKBOT_TAILSCALE)
 tailscale_mode=${tailscale_mode:-0}
 [[ $tailscale_mode == 0 || $tailscale_mode == 1 ]] || fail "GROKBOT_TAILSCALE muss 0 oder 1 sein."

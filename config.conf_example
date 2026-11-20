@@ -1,3 +1,4 @@
-# Bestehender Host-Arbeitsordner, im Grok-Bot-Container unter /work.
-#required: absoluter Pfad zum Arbeitsordner
-GROKBOT_WORKDIR=
+# Host-Arbeitsordner, im Grok-Bot-Container schreibbar unter /work.
+#default-preset: ~/.grokbot
+#required: vorhandener Arbeitsordner
+GROKBOT_WORKDIR=~/.grokbot
