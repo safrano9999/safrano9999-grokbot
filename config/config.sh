@@ -40,6 +40,7 @@ BUILD_FILE="$DIR/build.conf"
 CONTAINER_NAME_MODE=false
 CONFIG_SHOW=""
 NO_CONTAINER=false
+SETTINGS_ONLY=false
 RENDER_CONTAINER_ONLY=false
 
 ENV_EXAMPLE=""
@@ -101,6 +102,7 @@ for arg in "$@"; do
     case "$arg" in
         --show) CONFIG_SHOW="--show" ;;
         --no-container) NO_CONTAINER=true ;;
+        --settings-only) SETTINGS_ONLY=true ;;
         --render-container) RENDER_CONTAINER_ONLY=true ;;
         *)
             echo "Unknown argument: $arg" >&2
@@ -1946,7 +1948,9 @@ configure_from_example() {
                 default="$value"
             fi
         done <<< "$field_default_rules"
-        default="${default//\$\{CONTAINER_NAME\}/$CONTAINER_NAME}"
+        if ! $SETTINGS_ONLY; then
+            default="${default//\$\{CONTAINER_NAME\}/$CONTAINER_NAME}"
+        fi
 
         [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
         base_key="$key"
@@ -2924,7 +2928,7 @@ if [ "$NO_CONTAINER" != "true" ]; then
     touch "$CONTAINER_FILE"
     [ -z "$CONTAINER_EXAMPLE" ] || configure_from_example "$CONTAINER_EXAMPLE" "$CONTAINER_FILE" "$(basename "$CONTAINER_FILE")"
     initialize_sqlite_persistence
-    generate_container_files
+    if ! $SETTINGS_ONLY; then generate_container_files; fi
 else
     initialize_sqlite_persistence
 fi

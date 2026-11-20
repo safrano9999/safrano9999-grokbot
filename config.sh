@@ -6,4 +6,4 @@ case "${1:-}" in
     ""|--show) ;;
     *) echo "Aufruf: $0 [--show]" >&2; exit 2 ;;
 esac
-exec ./config/config.sh --no-container "$@"
+exec ./config/config.sh --settings-only "$@"

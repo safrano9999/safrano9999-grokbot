@@ -2,7 +2,7 @@ name: Fedora Grok Bot
 on:
   push:
     branches: [main]
-    paths: [Containerfile, grok-bot.repo, tailscale.repo, start-grokbot, .dockerignore, .github/workflows/image.yml]
+    paths: [Containerfile, grok-bot.repo, tailscale.repo, .dockerignore, .github/workflows/image.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +46,18 @@ jobs:
             ldd "/opt/Grok Bot/grok-bot" > /tmp/libs
             if grep "not found" /tmp/libs; then exit 1; fi
           '
+      - name: Verify the unprivileged Tailscale daemon and state volume
+        run: |
+          docker run -d --name ts-test --network none --read-only --tmpfs /tmp:mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 \
+            -v ts-test-state:/var/lib/tailscale --entrypoint tailscaled "$IMAGE:$GITHUB_SHA" \
+            --tun=userspace-networking --statedir=/var/lib/tailscale --socket=/tmp/ts.sock --socks5-server=127.0.0.1:1055
+          for i in {1..30}; do
+            if docker exec ts-test tailscale --socket=/tmp/ts.sock status --json 2>/dev/null | jq -e '.BackendState=="NeedsLogin"' >/dev/null; then break; fi
+            sleep 1
+          done
+          docker exec ts-test tailscale --socket=/tmp/ts.sock status --json | jq -e '.BackendState=="NeedsLogin"'
+          docker exec ts-test test -w /var/lib/tailscale
       - name: Publish to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

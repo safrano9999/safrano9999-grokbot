@@ -9,13 +9,12 @@ RUN dnf -y --setopt=install_weak_deps=False install \
       poppler-utils qpdf pandoc-cli libreoffice-writer libreoffice-calc libreoffice-impress \
       ImageMagick ffmpeg-free tailscale && dnf clean all && \
     useradd --create-home --uid 1000 bot && \
-    install -d -o bot -g bot /work /run/bot && chmod 700 /run/bot
+    install -d -o bot -g bot /work /run/bot /var/lib/tailscale && chmod 700 /run/bot
 # Pinned upstream Herdr release for Linux amd64.
 RUN curl -fLsS --retry 3 https://github.com/herdrdev/herdr/releases/download/v0.9.5/herdr-linux-x86_64 -o /usr/local/bin/herdr && \
     echo '14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d  /usr/local/bin/herdr' | sha256sum -c - && \
     chmod 0755 /usr/local/bin/herdr
-COPY --chmod=0755 start-grokbot /usr/local/bin/start-grokbot
 ENV HOME=/home/bot XDG_RUNTIME_DIR=/run/bot WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
 USER bot
 WORKDIR /work
-ENTRYPOINT ["/usr/local/bin/start-grokbot"]
+ENTRYPOINT ["dbus-run-session","--","/usr/bin/grok-bot","--ozone-platform=wayland","--disable-gpu"]

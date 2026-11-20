@@ -1,0 +1,15 @@
+#container-command: image
+IMAGE=ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
+CONTAINER_NAME=safrano9999-grokbot
+
+#default-preset: ${CONTAINER_NAME}-home:/home/bot
+GROKBOT_VOLUMES=${CONTAINER_NAME}-home:/home/bot
+
+# Eigener Zustand ausschließlich im Tailscale-Container.
+#default-preset: ${CONTAINER_NAME}-tailscale:/var/lib/tailscale
+TAILSCALE_VOLUMES=${CONTAINER_NAME}-tailscale:/var/lib/tailscale
+
+#repeat-group: ADDITIONAL_LINE suffix02 ADDITIONAL_LINE
+#repeat-freeform: ADDITIONAL_LINE
+#default-preset: ShmSize=512m
+ADDITIONAL_LINE=ShmSize=512m

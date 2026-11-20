@@ -3,15 +3,16 @@ set -euo pipefail
 fail() { echo "$*" >&2; exit 1; }
 [[ $# -le 1 ]] || fail "Aufruf: $0 [Arbeitsordner]"
 directory=$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")
-work=${1:-}
-if [[ -z $work && -f $directory/.env ]]; then
-    work=$(sed -n 's/^GROKBOT_WORKDIR=//p' "$directory/.env" | tail -n 1)
-fi
-tailscale_mode=0
-if [[ -f $directory/.env ]]; then
-    tailscale_mode=$(sed -n 's/^GROKBOT_TAILSCALE=//p' "$directory/.env" | tail -n 1)
-    tailscale_mode=${tailscale_mode:-0}
-fi
+# Values are data, including paths with spaces. Never source operator config.
+read_setting() {
+    local file=$1 key=$2
+    [[ -f $file ]] || return 0
+    sed -n "s/^${key}=//p" "$file" | tail -n 1
+}
+work=${1:-$(read_setting "$directory/config.conf" GROKBOT_WORKDIR)}
+if [[ -z $work ]]; then work=$(read_setting "$directory/.env" GROKBOT_WORKDIR); fi
+tailscale_mode=$(read_setting "$directory/.env" GROKBOT_TAILSCALE)
+tailscale_mode=${tailscale_mode:-0}
 [[ $tailscale_mode == 0 || $tailscale_mode == 1 ]] || fail "GROKBOT_TAILSCALE muss 0 oder 1 sein."
 [[ -n $work && -d $work ]] || fail "Arbeitsordner mit ./config.sh konfigurieren oder als Argument angeben."
 [[ $EUID != 0 ]] || fail "Bitte als Desktop-Benutzer starten."
@@ -20,7 +21,38 @@ launcher=$(realpath -e -- "${BASH_SOURCE[0]}")
 case "$HOME/" in "$work/"*) fail "Bitte ein eigenes Arbeitsverzeichnis auswählen.";; esac
 case "$launcher" in "$work/"*) fail "Den Starter außerhalb des Bot-Arbeitsordners aufbewahren.";; esac
 [[ $work != / && $work != *:* ]] || fail "Ungeeigneter Bind-Mount-Pfad."
-image=ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
+settings="$directory/container.conf"
+[[ -f $settings ]] || settings="$directory/container.example"
+name=$(read_setting "$settings" CONTAINER_NAME)
+image=$(read_setting "$settings" IMAGE)
+[[ $name =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && -n $image && $image != -* ]] || fail "IMAGE oder CONTAINER_NAME fehlt."
+named_mount() {
+    local spec volume target
+    spec=$(read_setting "$settings" "$1")
+    spec=${spec//'${CONTAINER_NAME}'/$name}
+    volume=${spec%%:*}
+    target=${spec#*:}
+    [[ $volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ && $target == "$2" ]] || fail "$1 erwartet NamedVolume:$2"
+    printf '%s' "$volume"
+}
+home_volume=$(named_mount GROKBOT_VOLUMES /home/bot)
+ts_volume=$(named_mount TAILSCALE_VOLUMES /var/lib/tailscale)
+[[ $home_volume != "$ts_volume" ]] || fail "Bot und Tailscale brauchen getrennte Volumes."
+extra_args=()
+while IFS='=' read -r key entry; do
+    [[ $key =~ ^ADDITIONAL_LINE(_[0-9]+)?$ && -n $entry ]] || continue
+    value=${entry#*=}
+    case "${entry%%=*}" in
+        ShmSize) flag=--shm-size ;;
+        PidsLimit) flag=--pids-limit ;;
+        Memory) flag=--memory ;;
+        Label) flag=--label ;;
+        Pull) flag=--pull ;;
+        Ulimit) flag=--ulimit ;;
+        *) fail "ADDITIONAL_LINE wird vom isolierten Starter nicht unterstützt: $entry" ;;
+    esac
+    extra_args+=("$flag=$value")
+done <"$settings"
 runtime=${XDG_RUNTIME_DIR:?}
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
 # Bind pasta to the physical internet uplink, even when Tailscale installs routes.
@@ -29,10 +61,12 @@ uplink=$(ip -j -4 route show default | python3 -c 'import json,sys; print(min(js
 state=$(mktemp -d "$runtime/grokbot.XXXXXXXX")
 mkdir -m 700 "$state/bot-runtime"
 network=
+tailscale_id=
 compositor=
 cleanup() {
     if [[ -n $compositor ]]; then kill "$compositor" 2>/dev/null || :; fi
     if [[ -s $state/app.cid ]]; then podman rm -f --ignore "$(cat "$state/app.cid")" >/dev/null; fi
+    if [[ -n $tailscale_id ]]; then podman rm -f -t 2 --ignore "$tailscale_id" >/dev/null; fi
     if [[ -n $network ]]; then podman rm -f -t 0 --ignore "$network" >/dev/null; fi
     rm -rf -- "$state"
 }
@@ -77,6 +111,32 @@ table inet grokbot {
     }
 }
 RULES
+if [[ $tailscale_mode == 1 ]]; then
+    # The app shares the proxy loopback, but neither the daemon socket nor its state.
+    tailscale_id=$(podman run -d --name "$name-tailscale" --userns=keep-id:uid=1000,gid=1000 \
+        --user=1000:1000 --network="container:$network" --http-proxy=false --read-only \
+        --cap-drop=ALL --security-opt=no-new-privileges -v "$ts_volume:/var/lib/tailscale" \
+        --entrypoint=tailscaled "$image" --tun=userspace-networking --statedir=/var/lib/tailscale \
+        --socket=/tmp/tailscaled.sock --socks5-server=127.0.0.1:1055)
+    status=
+    for ((i=0; i<60; i++)); do
+        status=$(podman exec "$tailscale_id" tailscale --socket=/tmp/tailscaled.sock status --json 2>/dev/null \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["BackendState"])' 2>/dev/null) || status=
+        [[ -n $status && $status != NoState && $status != Starting ]] && break
+        sleep .25
+    done
+    [[ -n $status ]] || fail "Tailscale-Daemon ist nicht bereit."
+    if [[ $status == NeedsLogin || $status == Stopped ]]; then
+        auth_key=$(read_setting "$directory/.env" TS_AUTHKEY)
+        if [[ -n $auth_key && $auth_key != 'insert later' ]]; then
+            printf '%s' "$auth_key" | podman exec -i "$tailscale_id" tailscale --socket=/tmp/tailscaled.sock up \
+                --auth-key=file:/dev/stdin --hostname="$name" --accept-routes=false --accept-dns=false --shields-up --timeout=45s
+            unset auth_key
+        else
+            printf 'Tailscale-Anmeldung ausstehend. Siehe README oder TS_AUTHKEY in .env.\n' >&2
+        fi
+    fi
+fi
 # A nested compositor presents a single window. Its private socket is the only
 # display connection the app gets, including on a desktop reached through X11.
 parent_socket=${WAYLAND_DISPLAY:-wayland-0}
@@ -101,9 +161,9 @@ for ((i=0; i<100; i++)); do
 done
 [[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
 # Chromium uses chroot inside its own namespace to sandbox renderer processes.
-podman run --rm --cidfile "$state/app.cid" --name safrano9999-grokbot --env "GROKBOT_TAILSCALE=$tailscale_mode" \
+podman run --rm --cidfile "$state/app.cid" --name "$name" \
     --userns=keep-id:uid=1000,gid=1000 --user=1000:1000 --network="container:$network" \
     --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
-    --read-only --shm-size=512m -v "$state/bot-runtime:/run/bot:rw" \
+    --read-only --shm-size=512m "${extra_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
     -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
-    -v safrano9999-grokbot-home:/home/bot -v "$work:/work:rw,nosuid,nodev,rprivate" "$image"
+    -v "$home_volume:/home/bot" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image"

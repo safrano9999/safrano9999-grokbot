@@ -17,7 +17,15 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
 ./run
 ```
 
-`config.sh` verwendet die gemeinsame Konfigurationslogik mit `env.example` und speichert den Arbeitsordner in der lokalen `.env`. Mit `./run "/pfad/zum/arbeitsordner"` lässt er sich einmalig überschreiben. Die Container-Netzwerkregeln sind fest im Starter hinterlegt.
+`./config.sh` verarbeitet die drei üblichen Vorlagen. Die generierten Dateien bleiben lokal und haben beim Anlegen Modus 0600.
+
+| Vorlage | Lokale Datei | Inhalt |
+| --- | --- | --- |
+| `env.example` | `.env` | Tailscale-Schalter und optionaler, verdeckt abgefragter `TS_AUTHKEY` |
+| `config.conf_example` | `config.conf` | Host-Arbeitsordner |
+| `container.example` | `container.conf` | Image, Containername, Named Volumes und wiederholbare `ADDITIONAL_LINE` |
+
+`./run "/pfad/zum/arbeitsordner"` überschreibt den konfigurierten Bind-Mount für einen Start. Der Desktop-Starter verarbeitet `ADDITIONAL_LINE`, `ADDITIONAL_LINE_02` usw. in Dateireihenfolge. Unterstützt sind `ShmSize`, `PidsLimit`, `Memory`, `Ulimit`, `Label` und `Pull`, zum Beispiel `ADDITIONAL_LINE_02=PidsLimit=1024`. Unbekannte Direktiven führen vor dem Start zu einer Fehlermeldung. Der Konfigurator verwendet für diesen Desktop den Modus `--settings-only`. Das Netzwerk und der Wayland-Compositor werden bei jedem Start durch `./run` eingerichtet.
 
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 
@@ -25,10 +33,12 @@ Der angegebene Ordner ist unter `/work` schreibbar. Ein eigenes Podman-Volume na
 
 ## Eigener Tailscale-Knoten
 
-`GROKBOT_TAILSCALE=1` in der lokalen `.env` startet beim nächsten `./run` einen Userspace-Daemon. Die Voreinstellung ist `0`. Benutzername, SSH-Agent und Tailscale-Anmeldung des Hosts werden nicht übernommen. Die Geräteidentität bleibt im Bot-Profil erhalten. Zum Anmelden während des Betriebs:
+`GROKBOT_TAILSCALE=1` startet einen rootlosen Userspace-Daemon in einem eigenen Container namens `${CONTAINER_NAME}-tailscale`. Voreingestellt ist `0`. Beim ersten Start übergibt der Starter den konfigurierten Auth-Key per Standardeingabe an die Tailscale-CLI. Die Geräteidentität liegt im separaten Named Volume `${CONTAINER_NAME}-tailscale` unter `/var/lib/tailscale`. Der Bot erhält nur den lokalen SOCKS5-Zugang. Seine Umgebung, sein Dateisystem und sein Profil enthalten den Key und das State-Volume nicht. Nach erfolgreicher Anmeldung kann der einmalige Auth-Key aus der lokalen `.env` entfernt werden.
+
+Der Knoten behält seine Identität zwischen Starts. Die manuelle Anmeldung ohne gespeicherten Key ist ebenfalls möglich:
 
 ```bash
-podman exec -it safrano9999-grokbot tailscale --socket=/run/bot/tailscaled.sock up --hostname=safrano9999-grokbot --accept-routes=false --accept-dns=false --shields-up
+podman exec -it safrano9999-grokbot-tailscale tailscale --socket=/tmp/tailscaled.sock up --hostname=safrano9999-grokbot --accept-routes=false --accept-dns=false --shields-up
 ```
 
 Nach Freigabe kann der Bot über SOCKS5 auf `127.0.0.1:1055` die für sein Gerät erlaubten Tailnet-Ziele erreichen. Das schließt Hosts mit SSH-Zugang ein, falls deine Tailnet-Regeln das erlauben. Weise dem Bot eine eigene, entsprechend eingeschränkte Gerätefreigabe zu. Der Daemon benötigt weder ein TUN-Gerät noch Netzwerk-Adminrechte. Zum dauerhaft wirksamen Entzug den Container-Knoten in der Tailscale-Administration entfernen.
