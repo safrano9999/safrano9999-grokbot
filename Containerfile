@@ -38,9 +38,10 @@ RUN --mount=type=cache,target=/var/cache/libdnf5 \
 RUN --mount=type=bind,target=/src \
     scripts=/usr/local/share/safrano9999-grokbot && \
     install -d "$scripts/config" && \
-    install -m 0755 /src/run /src/config.sh /src/with-browser "$scripts/" && \
+    install -m 0755 /src/run /src/config.sh /src/with-browser /src/bwrap "$scripts/" && \
     install -m 0755 /src/config/config.sh "$scripts/config/" && \
     install -m 0644 /src/env.example /src/config.conf_example /src/container.example "$scripts/" && \
+    ln -s "$scripts/bwrap" /usr/local/bin/bwrap && \
     ln -s "$scripts/with-browser" /usr/local/bin/with-browser && \
     desktop=$(rpm -ql firefox | sed -nE 's@^/usr/share/applications/((org\.mozilla\.)?firefox\.desktop)$@\1@p') && \
     test -f "/usr/share/applications/$desktop" && test -n "$desktop" && \

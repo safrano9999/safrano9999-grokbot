@@ -2,6 +2,7 @@
 !grok-bot.repo
 !tailscale.repo
 !with-browser
+!bwrap
 !run
 !config.sh
 !config/

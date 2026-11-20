@@ -11,6 +11,7 @@ on:
       - config.sh
       - config/config.sh
       - with-browser
+      - bwrap
       - env.example
       - config.conf_example
       - container.example
@@ -47,8 +48,10 @@ jobs:
             test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" grok-bot)" = 1.2.3-1
             test -x /usr/bin/grok-bot
             scripts=/usr/local/share/safrano9999-grokbot
-            for file in run config.sh config/config.sh with-browser; do test -x "$scripts/$file"; done
+            for file in run config.sh config/config.sh with-browser bwrap; do test -x "$scripts/$file"; done
             for file in env.example config.conf_example container.example; do test -r "$scripts/$file"; done
+            test "$(command -v bwrap)" = /usr/local/bin/bwrap
+            test -x /usr/bin/setpriv && test -x /usr/bin/bwrap
             test ! -e "$scripts/.env"
             for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser firefox; do
               command -v "$tool"

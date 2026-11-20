@@ -44,6 +44,10 @@ SHARED_FOLDER_02=~/Dokumente:/share/dokumente:ro
 
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 
+Für einen Bild-Upload kopiere die Datei auf dem Host in einen freigegebenen Ordner. Bei der Vorgabe `~/grokbot-share:/share:rw` öffnest du im Firefox-Dateidialog mit `Strg+L` den Pfad `/share/` und wählst das Bild aus.
+
+Verdeckt Firefox den Bot, doppelklicke bei maximiertem Firefox auf eine freie Stelle seiner Titelleiste. Ziehe Firefox zur Seite und klicke ins Grok-Fenster. Die äußere Titelleiste gehört dem gesamten verschachtelten Desktop. Im Firefox-Vollbild blendet `F11` die Titelleiste wieder ein.
+
 Der Starter bindet standardmäßig den gesamten vorhandenen Ordner `~/.grokbot` des startenden Benutzers schreibbar unter `/work` ein. Damit sind dort auch die Einstellungen und die Datei `local-exec-daemon-credential.json` der nativen Installation für den Bot zugänglich. Ein eigenes Podman-Volume namens `safrano9999-grokbot-home` speichert das Bot-Profil. Wähle einen Arbeitsordner, dessen Inhalt der Bot lesen, verändern und über das Internet übertragen darf. Der Starter reicht das Host-Home, den Sitzungsbus, SSH-Agent, X11- und Tailscale-Sockets nicht durch.
 
 ## Eigener Tailscale-Knoten

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Rootless Podman passes SYS_CHROOT to Chromium. Bubblewrap requires an
+# unprivileged caller so it can create its own sandbox for GTK image loaders.
+exec /usr/bin/setpriv --inh-caps=-all --ambient-caps=-all /usr/bin/bwrap "$@"
