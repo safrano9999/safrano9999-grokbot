@@ -15,5 +15,6 @@ if [ ! -f "/usr/share/applications/$desktop" ]; then
     echo "Browser-Desktopdatei fehlt: $desktop" >&2
     exit 1
 fi
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
 xdg-mime default "$desktop" x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml
 exec "$@"
