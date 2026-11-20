@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+fail() { echo "$*" >&2; exit 1; }
+[[ $# -le 1 ]] || fail "Aufruf: $0 [Arbeitsordner]"
+directory=$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")
+work=${1:-}
+if [[ -z $work && -f $directory/.env ]]; then
+    work=$(sed -n 's/^GROKBOT_WORKDIR=//p' "$directory/.env" | tail -n 1)
+fi
+[[ -n $work && -d $work ]] || fail "Arbeitsordner mit ./config.sh konfigurieren oder als Argument angeben."
+[[ $EUID != 0 ]] || fail "Bitte als Desktop-Benutzer starten."
+work=$(realpath -e -- "$work")
+launcher=$(realpath -e -- "${BASH_SOURCE[0]}")
+case "$HOME/" in "$work/"*) fail "Bitte ein eigenes Arbeitsverzeichnis auswählen.";; esac
+case "$launcher" in "$work/"*) fail "Den Starter außerhalb des Bot-Arbeitsordners aufbewahren.";; esac
+[[ $work != / && $work != *:* ]] || fail "Ungeeigneter Bind-Mount-Pfad."
+image=ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
+runtime=${XDG_RUNTIME_DIR:?}
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
+# Bind pasta to the physical internet uplink, even when Tailscale installs routes.
+uplink=$(ip -j -4 route show default | python3 -c 'import json,sys; print(min(json.load(sys.stdin), key=lambda x: x.get("metric", 0))["dev"])')
+[[ -e /sys/class/net/$uplink/device ]] || fail "Keine physische Internet-Schnittstelle als Standardroute gefunden."
+state=$(mktemp -d "$runtime/grokbot.XXXXXXXX")
+mkdir -m 700 "$state/bot-runtime"
+network=
+compositor=
+cleanup() {
+    if [[ -n $compositor ]]; then kill "$compositor" 2>/dev/null || :; fi
+    if [[ -s $state/app.cid ]]; then podman rm -f --ignore "$(cat "$state/app.cid")" >/dev/null; fi
+    if [[ -n $network ]]; then podman rm -f -t 0 --ignore "$network" >/dev/null; fi
+    rm -rf -- "$state"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# The namespace owner runs only sleep. Apply the firewall before joining the app.
+network=$(podman run -d --http-proxy=false --user=1000:1000 --read-only --cap-drop=ALL \
+    --security-opt=no-new-privileges --dns=1.1.1.1 --dns=9.9.9.9 --dns-search=. \
+    --network="pasta:-4,--outbound-if4,$uplink,--no-map-gw,-t,none,-u,none,-T,none,-U,none" \
+    --entrypoint=/usr/bin/sleep "$image" infinity)
+netpid=$(podman inspect --format '{{.State.Pid}}' "$network")
+# Include attached networks, local addresses and any more-specific VPN routes.
+ip -j -4 route show table all >"$state/routes"
+blocked=$(python3 - "$state/routes" <<'PY'
+import ipaddress, json, sys
+ranges = """0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8
+169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24
+192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4""".split()
+with open(sys.argv[1]) as f:
+    ranges.extend(r["dst"] for r in json.load(f) if r.get("dst", "default") not in ("default","0.0.0.0/0"))
+print(", ".join(map(str, ipaddress.collapse_addresses(map(ipaddress.ip_network, ranges)))))
+PY
+)
+podman unshare nsenter -t "$netpid" -n nft -f - <<RULES
+table inet grokbot {
+    chain output {
+        type filter hook output priority 0; policy drop;
+        oifname "lo" ip daddr 127.0.0.0/8 accept
+        oifname "lo" ip6 daddr ::1 accept
+        ip daddr { $blocked } counter reject
+        ip daddr { 1.1.1.1, 9.9.9.9 } udp dport 53 accept
+        ip daddr { 1.1.1.1, 9.9.9.9 } tcp dport 53 accept
+        meta nfproto ipv4 tcp dport { 80, 443 } accept
+        meta nfproto ipv4 udp dport 443 accept
+        counter reject
+    }
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+    }
+}
+RULES
+# A nested compositor presents a single window. Its private socket is the only
+# display connection the app gets, including on a desktop reached through X11.
+parent_socket=${WAYLAND_DISPLAY:-wayland-0}
+[[ $parent_socket == /* ]] || parent_socket="$runtime/$parent_socket"
+if [[ -S $parent_socket ]]; then
+    display_args=(--wayland-display "$parent_socket")
+    platform=wayland
+else
+    [[ -n ${DISPLAY:-} ]] || fail "Kein Desktop-Display gefunden."
+    display_args=(--x11-display "$DISPLAY")
+    platform=xcb
+fi
+env XDG_RUNTIME_DIR="$state" DBUS_SESSION_BUS_ADDRESS="unix:path=$state/unused-bus" \
+    QT_QPA_PLATFORM="$platform" WAYLAND_DISPLAY="$parent_socket" \
+    kwin_wayland "${display_args[@]}" --socket wayland-bot --no-lockscreen \
+    --no-kactivities --no-global-shortcuts --width 1280 --height 800 >"$state/kwin.log" 2>&1 &
+compositor=$!
+for ((i=0; i<100; i++)); do
+    [[ -S $state/wayland-bot ]] && break
+    kill -0 "$compositor" 2>/dev/null || break
+    sleep .1
+done
+[[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
+# Chromium uses chroot inside its own namespace to sandbox renderer processes.
+podman run --rm --cidfile "$state/app.cid" --name safrano9999-grokbot \
+    --userns=keep-id:uid=1000,gid=1000 --user=1000:1000 --network="container:$network" \
+    --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
+    --read-only --shm-size=512m -v "$state/bot-runtime:/run/bot:rw" \
+    -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
+    -v safrano9999-grokbot-home:/home/bot -v "$work:/work:rw,nosuid,nodev,rprivate" "$image"
