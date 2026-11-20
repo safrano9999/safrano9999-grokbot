@@ -2,3 +2,8 @@
 #default-preset: ~/.grokbot
 #required: vorhandener Arbeitsordner
 GROKBOT_WORKDIR=~/.grokbot
+
+# Standardbrowser für Weblinks und HTML-Dateien im Bot-Profil.
+#choices: firefox chromium
+#default-preset: firefox
+GROKBOT_DEFAULT_BROWSER=firefox

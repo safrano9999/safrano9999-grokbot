@@ -2,9 +2,11 @@
 
 GitHub Actions baut das private x86-64-Image `ghcr.io/safrano9999/safrano9999-grokbot:latest`. Jeder erfolgreiche Image-Build erhält einen festen Tag nach `YYYY.MM.N`. Der Zähler beginnt jeden UTC-Kalendermonat bei 1. `latest` verweist zusätzlich auf dasselbe Image und ist das Preset für neue Konfigurationen. Der Container verwendet dieselbe digestgebundene Fedora-Basis wie `fedora45-ai-safrano9999`. Grok Bot 1.2.3-1 stammt aus dem signierten RPM-Repository des Herstellers.
 
+Die versionierten Startskripte und Konfigurationsvorlagen liegen zusammen im letzten Image-Layer unter `/usr/local/share/safrano9999-grokbot/`. Darunter liegen Grok Bot und darunter die Browser. `./config.sh` und `./run` werden aus dem Checkout auf dem Host aufgerufen.
+
 ## Werkzeuge
 
-Für Code und Daten enthält das Image Git, GitHub CLI (`gh`), jq, ripgrep, Python 3 mit pip und Node.js mit npm, Herdr 0.9.5 sowie Chromium und Firefox. Firefox ist der Standardbrowser für Weblinks und HTML-Dateien. Für Dokumente und Medien sind Poppler, qpdf, Pandoc, LibreOffice (Writer, Calc und Impress mit `--headless`), ImageMagick und Fedoras `ffmpeg-free` enthalten. Die verfügbaren FFmpeg-Codecs folgen dem Fedora-Paket.
+Für Code und Daten enthält das Image Git, GitHub CLI (`gh`), jq, ripgrep, Python 3 mit pip und Node.js mit npm, Herdr 0.9.5 sowie Chromium und Firefox. Firefox ist die Vorgabe für Weblinks und HTML-Dateien. Für Dokumente und Medien sind Poppler, qpdf, Pandoc, LibreOffice (Writer, Calc und Impress mit `--headless`), ImageMagick und Fedoras `ffmpeg-free` enthalten. Die verfügbaren FFmpeg-Codecs folgen dem Fedora-Paket.
 
 ## Desktop starten
 
@@ -22,8 +24,10 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:latest
 | Vorlage | Lokale Datei | Inhalt |
 | --- | --- | --- |
 | `env.example` | `.env` | Tailscale-Schalter und optionaler, verdeckt abgefragter `TS_AUTHKEY` |
-| `config.conf_example` | `config.conf` | Host-Arbeitsordner, Vorgabe `~/.grokbot` |
+| `config.conf_example` | `config.conf` | Host-Arbeitsordner (Vorgabe `~/.grokbot`) und Standardbrowser |
 | `container.example` | `container.conf` | Image, Containername, Named Volumes und wiederholbare `ADDITIONAL_LINE` |
+
+Wähle den Browser mit `./config.sh` oder setze in `config.conf` die Zeile `GROKBOT_DEFAULT_BROWSER=firefox` bzw. `GROKBOT_DEFAULT_BROWSER=chromium`. Beim nächsten `./run` wird die Auswahl im vorhandenen Bot-Profil angewendet. Ältere Konfigurationen ohne diese Zeile behalten ihre bisherige Browserzuordnung.
 
 `./run "/pfad/zum/arbeitsordner"` überschreibt den konfigurierten Bind-Mount für einen Start. Der Desktop-Starter verarbeitet `ADDITIONAL_LINE`, `ADDITIONAL_LINE_02` usw. in Dateireihenfolge. Unterstützt sind `ShmSize`, `PidsLimit`, `Memory`, `Ulimit`, `Label`, `Pull`, `Environment=NAME=WERT`, `Annotation`, `HostName`, `Timezone`, `StopTimeout`, `LogDriver` und `LogOpt`, zum Beispiel `ADDITIONAL_LINE_02=PidsLimit=1024`. Unbekannte Direktiven führen vor dem Start zu einer Fehlermeldung. Der Konfigurator verwendet für diesen Desktop den Modus `--settings-only`. Das Netzwerk und der Wayland-Compositor werden bei jedem Start durch `./run` eingerichtet.
 

@@ -1,3 +1,12 @@
 *
 !grok-bot.repo
 !tailscale.repo
+!with-browser
+!run
+!config.sh
+!config/
+config/*
+!config/config.sh
+!env.example
+!config.conf_example
+!container.example

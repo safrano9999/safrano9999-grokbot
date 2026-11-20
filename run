@@ -13,6 +13,11 @@ work=${1:-$(read_setting "$directory/config.conf" GROKBOT_WORKDIR)}
 if [[ -z $work ]]; then work=$(read_setting "$directory/.env" GROKBOT_WORKDIR); fi
 if [[ -z $work ]]; then work=$(read_setting "$directory/config.conf_example" GROKBOT_WORKDIR); fi
 if [[ $work == '~/'* ]]; then work="$HOME/${work:2}"; fi
+browser=$(read_setting "$directory/config.conf" GROKBOT_DEFAULT_BROWSER)
+case "$browser" in
+    ""|firefox|chromium) ;;
+    *) fail "GROKBOT_DEFAULT_BROWSER muss firefox oder chromium sein." ;;
+esac
 tailscale_mode=$(read_setting "$directory/.env" GROKBOT_TAILSCALE)
 tailscale_mode=${tailscale_mode:-0}
 [[ $tailscale_mode == 0 || $tailscale_mode == 1 ]] || fail "GROKBOT_TAILSCALE muss 0 oder 1 sein."
@@ -184,6 +189,7 @@ done
 podman run --rm --cidfile "$state/app.cid" --name "$name" \
     --userns=keep-id:uid=1000,gid=1000 --user=1000:1000 --network="container:$network" \
     --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
+    --env "GROKBOT_DEFAULT_BROWSER=$browser" \
     --read-only --shm-size=0 "${extra_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
     -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
     -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &

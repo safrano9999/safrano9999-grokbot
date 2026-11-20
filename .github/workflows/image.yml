@@ -2,7 +2,20 @@ name: Fedora Grok Bot
 on:
   push:
     branches: [main]
-    paths: [Containerfile, grok-bot.repo, tailscale.repo, .dockerignore, .github/scripts/next-image-tag.py, .github/workflows/image.yml]
+    paths:
+      - Containerfile
+      - .dockerignore
+      - grok-bot.repo
+      - tailscale.repo
+      - run
+      - config.sh
+      - config/config.sh
+      - with-browser
+      - env.example
+      - config.conf_example
+      - container.example
+      - .github/scripts/next-image-tag.py
+      - .github/workflows/image.yml
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +46,10 @@ jobs:
             test "$(id -u)" = 1000
             test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" grok-bot)" = 1.2.3-1
             test -x /usr/bin/grok-bot
+            scripts=/usr/local/share/safrano9999-grokbot
+            for file in run config.sh config/config.sh with-browser; do test -x "$scripts/$file"; done
+            for file in env.example config.conf_example container.example; do test -r "$scripts/$file"; done
+            test ! -e "$scripts/.env"
             for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser firefox; do
               command -v "$tool"
             done
@@ -60,6 +77,25 @@ jobs:
             ldd "/opt/Grok Bot/grok-bot" > /tmp/libs
             if grep "not found" /tmp/libs; then exit 1; fi
           '
+      - name: Switch browsers in the same persistent bot profile
+        run: |
+          for choice in firefox chromium firefox; do
+            docker run --rm --network none --read-only --tmpfs /tmp:mode=1777 \
+              -v browser-test-profile:/home/bot -e "GROKBOT_DEFAULT_BROWSER=$choice" \
+              --entrypoint /usr/local/bin/with-browser "$IMAGE:$GITHUB_SHA" sh -ec '
+                desktop=$(xdg-settings get default-web-browser)
+                case "$GROKBOT_DEFAULT_BROWSER:$desktop" in
+                  firefox:org.mozilla.firefox.desktop|firefox:firefox.desktop|chromium:chromium-browser.desktop) ;;
+                  *) echo "Unexpected default: $desktop" >&2; exit 1 ;;
+                esac
+                for mime in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
+                  test "$(xdg-mime query default "$mime")" = "$desktop"
+                  gio mime "$mime" | head -1 | grep -F "$desktop" >/dev/null
+                done
+                test "$(xdg-mime query default x-scheme-handler/grokbot)" = grok-bot.desktop
+                echo "Verified $desktop"
+              '
+          done
       - name: Verify the unprivileged Tailscale daemon and state volume
         run: |
           docker run -d --name ts-test --network none --read-only --tmpfs /tmp:mode=1777 \

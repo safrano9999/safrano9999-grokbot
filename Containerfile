@@ -23,22 +23,31 @@ RUN curl -fLsS --retry 3 https://github.com/herdrdev/herdr/releases/download/v0.
     echo '14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d  /usr/local/bin/herdr' | sha256sum -c - && \
     chmod 0755 /usr/local/bin/herdr
 
-# Keep both browsers and their system-wide defaults in the penultimate layer.
+# Install both browsers together, immediately below the Grok Bot package.
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
-    dnf -y --setopt=install_weak_deps=False install chromium firefox && \
-    desktop=$(rpm -ql firefox | sed -nE 's@^/usr/share/applications/((org\.mozilla\.)?firefox\.desktop)$@\1@p') && \
-    test -f "/usr/share/applications/$desktop" && test -n "$desktop" && \
-    install -d /etc/xdg && printf '%s\n' '[Default Applications]' \
-      "x-scheme-handler/http=$desktop;" "x-scheme-handler/https=$desktop;" \
-      "text/html=$desktop;" "application/xhtml+xml=$desktop;" > /etc/xdg/mimeapps.list
+    dnf -y --setopt=install_weak_deps=False install chromium firefox
 
-# Only this last filesystem layer depends on the Grok package or its repository.
+# Keep the versioned Grok package above the browser binaries.
 ARG GROK_VERSION=1.2.3-1
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
     --mount=type=bind,source=grok-bot.repo,target=/tmp/grok-bot.repo \
     install -m 0644 /tmp/grok-bot.repo /etc/yum.repos.d/grok-bot.repo && \
     dnf -y --setopt=install_weak_deps=False install "grok-bot-${GROK_VERSION}.x86_64"
 
+# Local scripts and desktop policy are the final, independently cacheable layer.
+RUN --mount=type=bind,target=/src \
+    scripts=/usr/local/share/safrano9999-grokbot && \
+    install -d "$scripts/config" && \
+    install -m 0755 /src/run /src/config.sh /src/with-browser "$scripts/" && \
+    install -m 0755 /src/config/config.sh "$scripts/config/" && \
+    install -m 0644 /src/env.example /src/config.conf_example /src/container.example "$scripts/" && \
+    ln -s "$scripts/with-browser" /usr/local/bin/with-browser && \
+    desktop=$(rpm -ql firefox | sed -nE 's@^/usr/share/applications/((org\.mozilla\.)?firefox\.desktop)$@\1@p') && \
+    test -f "/usr/share/applications/$desktop" && test -n "$desktop" && \
+    install -d /etc/xdg && printf '%s\n' '[Default Applications]' \
+      "x-scheme-handler/http=$desktop;" "x-scheme-handler/https=$desktop;" \
+      "text/html=$desktop;" "application/xhtml+xml=$desktop;" > /etc/xdg/mimeapps.list
+
 ENV HOME=/home/bot XDG_RUNTIME_DIR=/run/bot WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
 USER bot
-ENTRYPOINT ["dbus-run-session","--","/usr/bin/grok-bot","--ozone-platform=wayland","--disable-gpu"]
+ENTRYPOINT ["/usr/local/bin/with-browser","dbus-run-session","--","/usr/bin/grok-bot","--ozone-platform=wayland","--disable-gpu"]
