@@ -26,14 +26,23 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
           docker run --rm --network none --entrypoint bash "$IMAGE:$GITHUB_SHA" -ec '
             test "$(id -u)" = 1000
-            test "$(rpm -q --qf "%{VERSION}" grok-bot)" = 1.0.3
+            test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" grok-bot)" = 1.2.3-1
             test -x /usr/bin/grok-bot
-            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser; do
+            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser firefox; do
               command -v "$tool"
             done
             herdr --version
             tailscale version
             chromium-browser --version
+            firefox --version
+            browser=$(xdg-settings get default-web-browser)
+            test "$(rpm -qf --qf "%{NAME}" "/usr/share/applications/$browser")" = firefox
+            for mime in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
+              test "$(xdg-mime query default "$mime")" = "$browser"
+            done
+            test "$(xdg-mime query default x-scheme-handler/grokbot)" = grok-bot.desktop
+            timeout 60s firefox --headless --screenshot /tmp/firefox.png about:blank
+            test -s /tmp/firefox.png
             python3 -m pip --version
             node -e "console.log(process.version)"
             npm --version

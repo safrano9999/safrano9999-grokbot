@@ -1,10 +1,10 @@
 # Grok Bot auf Fedora 45
 
-GitHub Actions baut das private x86-64-Image `ghcr.io/safrano9999/safrano9999-grokbot:latest`. Jeder erfolgreiche Image-Build erhält einen festen Tag nach `YYYY.MM.N`. Der Zähler beginnt jeden UTC-Kalendermonat bei 1. `latest` verweist zusätzlich auf dasselbe Image und ist das Preset für neue Konfigurationen. Der Container verwendet dieselbe digestgebundene Fedora-Basis wie `fedora45-ai-safrano9999`. Grok Bot 1.0.3 stammt aus dem signierten RPM-Repository des Herstellers.
+GitHub Actions baut das private x86-64-Image `ghcr.io/safrano9999/safrano9999-grokbot:latest`. Jeder erfolgreiche Image-Build erhält einen festen Tag nach `YYYY.MM.N`. Der Zähler beginnt jeden UTC-Kalendermonat bei 1. `latest` verweist zusätzlich auf dasselbe Image und ist das Preset für neue Konfigurationen. Der Container verwendet dieselbe digestgebundene Fedora-Basis wie `fedora45-ai-safrano9999`. Grok Bot 1.2.3-1 stammt aus dem signierten RPM-Repository des Herstellers.
 
 ## Werkzeuge
 
-Für Code und Daten enthält das Image Git, GitHub CLI (`gh`), jq, ripgrep, Python 3 mit pip und Node.js mit npm, Herdr 0.9.5 und den Chromium-Browser. Für Dokumente und Medien sind Poppler, qpdf, Pandoc, LibreOffice (Writer, Calc und Impress mit `--headless`), ImageMagick und Fedoras `ffmpeg-free` enthalten. Die verfügbaren FFmpeg-Codecs folgen dem Fedora-Paket.
+Für Code und Daten enthält das Image Git, GitHub CLI (`gh`), jq, ripgrep, Python 3 mit pip und Node.js mit npm, Herdr 0.9.5 sowie Chromium und Firefox. Firefox ist der Standardbrowser für Weblinks und HTML-Dateien. Für Dokumente und Medien sind Poppler, qpdf, Pandoc, LibreOffice (Writer, Calc und Impress mit `--headless`), ImageMagick und Fedoras `ffmpeg-free` enthalten. Die verfügbaren FFmpeg-Codecs folgen dem Fedora-Paket.
 
 ## Desktop starten
 
