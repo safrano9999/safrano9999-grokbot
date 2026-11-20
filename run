@@ -73,9 +73,17 @@ mkdir -m 700 "$state/bot-runtime"
 network=
 tailscale_id=
 compositor=
+app_client=
 cleanup() {
-    if [[ -n $compositor ]]; then kill "$compositor" 2>/dev/null || :; fi
-    if [[ -s $state/app.cid ]]; then podman rm -f --ignore "$(cat "$state/app.cid")" >/dev/null; fi
+    if [[ -n $app_client ]]; then
+        kill "$app_client" 2>/dev/null || :
+        if [[ -s $state/app.cid ]]; then podman rm -f -t 2 --ignore "$(cat "$state/app.cid")" >/dev/null; fi
+        wait "$app_client" 2>/dev/null || :
+    fi
+    if [[ -n $compositor ]]; then
+        kill "$compositor" 2>/dev/null || :
+        wait "$compositor" 2>/dev/null || :
+    fi
     if [[ -n $tailscale_id ]]; then podman rm -f -t 2 --ignore "$tailscale_id" >/dev/null; fi
     if [[ -n $network ]]; then podman rm -f -t 0 --ignore "$network" >/dev/null; fi
     rm -rf -- "$state"
@@ -176,4 +184,6 @@ podman run --rm --cidfile "$state/app.cid" --name "$name" \
     --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
     --read-only --shm-size=512m "${extra_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
     -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
-    -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image"
+    -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &
+app_client=$!
+wait "$app_client"
