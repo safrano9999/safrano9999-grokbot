@@ -4,7 +4,9 @@ ARG GROK_VERSION=1.0.3-1
 RUN dnf -y --setopt=install_weak_deps=False install \
       "grok-bot-${GROK_VERSION}.x86_64" alsa-lib mesa-dri-drivers mesa-libgbm \
       libxkbcommon libXdamage liberation-sans-fonts dbus-daemon chromium \
-      nftables shadow-utils xdg-utils && dnf clean all && \
+      shadow-utils xdg-utils git gh jq ripgrep python3 python3-pip nodejs npm \
+      poppler-utils qpdf pandoc-cli libreoffice-writer libreoffice-calc libreoffice-impress \
+      ImageMagick ffmpeg-free && dnf clean all && \
     useradd --create-home --uid 1000 bot && \
     install -d -o bot -g bot /work /run/bot && chmod 700 /run/bot
 ENV HOME=/home/bot XDG_RUNTIME_DIR=/run/bot WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland

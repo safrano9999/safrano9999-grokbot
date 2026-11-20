@@ -2,6 +2,10 @@
 
 GitHub Actions baut das private x86-64-Image `ghcr.io/safrano9999/safrano9999-grokbot:1.0.3`. Der Container verwendet dieselbe digestgebundene Fedora-Basis wie `fedora45-ai-safrano9999`. Grok Bot 1.0.3 stammt aus dem signierten RPM-Repository des Herstellers.
 
+## Werkzeuge
+
+Für Code und Daten enthält das Image Git, GitHub CLI (`gh`), jq, ripgrep, Python 3 mit pip und Node.js mit npm. Für Dokumente und Medien sind Poppler, qpdf, Pandoc, LibreOffice (Writer, Calc und Impress mit `--headless`), ImageMagick und Fedoras `ffmpeg-free` enthalten. Die verfügbaren FFmpeg-Codecs folgen dem Fedora-Paket.
+
 ## Desktop starten
 
 Auf einem Linux-Desktop mit Rootless Podman, pasta, KWin Wayland, nftables, iproute2, util-linux und Python 3:

@@ -28,6 +28,18 @@ jobs:
             test "$(id -u)" = 1000
             test "$(rpm -q --qf "%{VERSION}" grok-bot)" = 1.0.3
             test -x /usr/bin/grok-bot
+            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg; do
+              command -v "$tool"
+            done
+            python3 -m pip --version
+            node -e "console.log(process.version)"
+            npm --version
+            printf "Grok Bot smoke test\n" > /tmp/sample.txt
+            libreoffice -env:UserInstallation=file:///tmp/lo-test --headless --convert-to pdf --outdir /tmp /tmp/sample.txt
+            qpdf --check /tmp/sample.pdf
+            pdftotext /tmp/sample.pdf - | grep -F "Grok Bot smoke test"
+            magick -size 8x8 xc:white /tmp/test.png
+            ffmpeg -loglevel error -i /tmp/test.png -frames:v 1 -f null -
             ldd "/opt/Grok Bot/grok-bot" > /tmp/libs
             if grep "not found" /tmp/libs; then exit 1; fi
           '
