@@ -25,13 +25,22 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:latest
 | --- | --- | --- |
 | `env.example` | `.env` | Tailscale-Schalter und optionaler, verdeckt abgefragter `TS_AUTHKEY` |
 | `config.conf_example` | `config.conf` | Host-Arbeitsordner (Vorgabe `~/.grokbot`), Standardbrowser und Zeitzone |
-| `container.example` | `container.conf` | Image, Containername, Named Volumes und wiederholbare `ADDITIONAL_LINE` |
+| `container.example` | `container.conf` | Image, Containername, Named Volumes, `ADDITIONAL_LINE` und optionale `SHARED_FOLDER` |
 
 Wähle den Browser mit `./config.sh` oder setze in `config.conf` die Zeile `GROKBOT_DEFAULT_BROWSER=firefox` bzw. `GROKBOT_DEFAULT_BROWSER=chromium`. Beim nächsten `./run` wird die Auswahl im vorhandenen Bot-Profil angewendet. Ältere Konfigurationen ohne diese Zeile behalten ihre bisherige Browserzuordnung.
 
 Für die Zeitzone bietet `./config.sh` drei Möglichkeiten. `UTC` ist die Vorgabe, `CE(S)T` folgt der Sommer- und Winterzeit in Wien, und `UTC+X` fragt nach einem festen UTC-Abstand in ganzen Stunden von −12 bis +14 (z. B. `+3`). Die Auswahl gilt ab dem nächsten Start. Eine explizite `ADDITIONAL_LINE=Timezone=…` hat weiterhin Vorrang.
 
 `./run "/pfad/zum/arbeitsordner"` überschreibt den konfigurierten Bind-Mount für einen Start. Der Desktop-Starter verarbeitet `ADDITIONAL_LINE`, `ADDITIONAL_LINE_02` usw. in Dateireihenfolge. Unterstützt sind `ShmSize`, `PidsLimit`, `Memory`, `Ulimit`, `Label`, `Pull`, `Environment=NAME=WERT`, `Annotation`, `HostName`, `Timezone`, `StopTimeout`, `LogDriver` und `LogOpt`, zum Beispiel `ADDITIONAL_LINE_02=PidsLimit=1024`. Unbekannte Direktiven führen vor dem Start zu einer Fehlermeldung. Der Konfigurator verwendet für diesen Desktop den Modus `--settings-only`. Das Netzwerk und der Wayland-Compositor werden bei jedem Start durch `./run` eingerichtet.
+
+Zusätzliche Host-Ordner kannst du in `./config.sh` unter `SHARED_FOLDER` freigeben. Enter lässt die erste Freigabe leer. Bei einer vorhandenen Freigabe legt `new` beim nächsten Aufruf `SHARED_FOLDER_02` an, `skip` behält die Liste bei. Die Ordner müssen auf dem Host bereits existieren. Ein einzelner Hostpfad erscheint unter `/share/<Ordnername>` mit Schreibzugriff. Ein explizites Ziel kann `/share` selbst oder ein Pfad darunter sein. Gib jeder Freigabe ein eigenes, nicht überlappendes Ziel.
+
+Beispiele für die lokale `container.conf`:
+
+```ini
+SHARED_FOLDER=~/grokbot-share:/share/austausch:rw
+SHARED_FOLDER_02=~/Dokumente:/share/dokumente:ro
+```
 
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 

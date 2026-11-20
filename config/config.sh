@@ -2094,6 +2094,10 @@ configure_from_example() {
             activate_blank_rules "$key" "$OTHER_VALUE"
             continue
         fi
+        # An empty repeat slot written by the template is still available.
+        if [ -n "$repeat_group" ] && [[ -n "${repeat_freeform[$base_key]+x}" ]]; then
+            case "${existing,,}" in ""|blank|null) existing_line="" ;; esac
+        fi
         if [ -n "$existing_line" ] && { [ "$required" != "true" ] || [ -n "$existing" ]; }; then
             if [ "$target" = "$ENV_FILE" ]; then
                 echo "    $key= exists"

@@ -13,3 +13,8 @@ TAILSCALE_VOLUMES=${CONTAINER_NAME}-tailscale:/var/lib/tailscale
 #repeat-group: ADDITIONAL_LINE suffix02 ADDITIONAL_LINE
 #repeat-freeform: ADDITIONAL_LINE
 ADDITIONAL_LINE=
+
+# Optionaler Host-Ordner, einzeln oder als Hostpfad:/share/Ziel[:ro|rw].
+#repeat-group: SHARED_FOLDER suffix02 SHARED_FOLDER
+#repeat-freeform: SHARED_FOLDER
+SHARED_FOLDER=
