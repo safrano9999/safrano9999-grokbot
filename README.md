@@ -25,7 +25,7 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:1.0.3
 | `config.conf_example` | `config.conf` | Host-Arbeitsordner |
 | `container.example` | `container.conf` | Image, Containername, Named Volumes und wiederholbare `ADDITIONAL_LINE` |
 
-`./run "/pfad/zum/arbeitsordner"` überschreibt den konfigurierten Bind-Mount für einen Start. Der Desktop-Starter verarbeitet `ADDITIONAL_LINE`, `ADDITIONAL_LINE_02` usw. in Dateireihenfolge. Unterstützt sind `ShmSize`, `PidsLimit`, `Memory`, `Ulimit`, `Label` und `Pull`, zum Beispiel `ADDITIONAL_LINE_02=PidsLimit=1024`. Unbekannte Direktiven führen vor dem Start zu einer Fehlermeldung. Der Konfigurator verwendet für diesen Desktop den Modus `--settings-only`. Das Netzwerk und der Wayland-Compositor werden bei jedem Start durch `./run` eingerichtet.
+`./run "/pfad/zum/arbeitsordner"` überschreibt den konfigurierten Bind-Mount für einen Start. Der Desktop-Starter verarbeitet `ADDITIONAL_LINE`, `ADDITIONAL_LINE_02` usw. in Dateireihenfolge. Unterstützt sind `ShmSize`, `PidsLimit`, `Memory`, `Ulimit`, `Label`, `Pull`, `Environment=NAME=WERT`, `Annotation`, `HostName`, `Timezone`, `StopTimeout`, `LogDriver` und `LogOpt`, zum Beispiel `ADDITIONAL_LINE_02=PidsLimit=1024`. Unbekannte Direktiven führen vor dem Start zu einer Fehlermeldung. Der Konfigurator verwendet für diesen Desktop den Modus `--settings-only`. Das Netzwerk und der Wayland-Compositor werden bei jedem Start durch `./run` eingerichtet.
 
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 

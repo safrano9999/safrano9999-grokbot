@@ -32,12 +32,13 @@ named_mount() {
     spec=${spec//'${CONTAINER_NAME}'/$name}
     volume=${spec%%:*}
     target=${spec#*:}
-    [[ $volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ && $target == "$2" ]] || fail "$1 erwartet NamedVolume:$2"
-    printf '%s' "$volume"
+    [[ $volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || fail "$1 erwartet ein Named Volume."
+    case "$target" in "$2"|"$2:z"|"$2:Z") ;; *) fail "$1 erwartet das Ziel $2." ;; esac
+    printf '%s' "$spec"
 }
 home_volume=$(named_mount GROKBOT_VOLUMES /home/bot)
 ts_volume=$(named_mount TAILSCALE_VOLUMES /var/lib/tailscale)
-[[ $home_volume != "$ts_volume" ]] || fail "Bot und Tailscale brauchen getrennte Volumes."
+[[ ${home_volume%%:*} != "${ts_volume%%:*}" ]] || fail "Bot und Tailscale brauchen getrennte Volumes."
 extra_args=()
 while IFS='=' read -r key entry; do
     [[ $key =~ ^ADDITIONAL_LINE(_[0-9]+)?$ && -n $entry ]] || continue
@@ -49,6 +50,15 @@ while IFS='=' read -r key entry; do
         Label) flag=--label ;;
         Pull) flag=--pull ;;
         Ulimit) flag=--ulimit ;;
+        Environment)
+            [[ $value =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || fail "Environment erwartet NAME=WERT."
+            flag=--env ;;
+        Annotation) flag=--annotation ;;
+        HostName) flag=--hostname ;;
+        Timezone) flag=--tz ;;
+        StopTimeout) flag=--stop-timeout ;;
+        LogDriver) flag=--log-driver ;;
+        LogOpt) flag=--log-opt ;;
         *) fail "ADDITIONAL_LINE wird vom isolierten Starter nicht unterstützt: $entry" ;;
     esac
     extra_args+=("$flag=$value")
@@ -115,7 +125,7 @@ if [[ $tailscale_mode == 1 ]]; then
     # The app shares the proxy loopback, but neither the daemon socket nor its state.
     tailscale_id=$(podman run -d --name "$name-tailscale" --userns=keep-id:uid=1000,gid=1000 \
         --user=1000:1000 --network="container:$network" --http-proxy=false --read-only \
-        --cap-drop=ALL --security-opt=no-new-privileges -v "$ts_volume:/var/lib/tailscale" \
+        --cap-drop=ALL --security-opt=no-new-privileges -v "$ts_volume" \
         --entrypoint=tailscaled "$image" --tun=userspace-networking --statedir=/var/lib/tailscale \
         --socket=/tmp/tailscaled.sock --socks5-server=127.0.0.1:1055)
     status=
@@ -166,4 +176,4 @@ podman run --rm --cidfile "$state/app.cid" --name "$name" \
     --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
     --read-only --shm-size=512m "${extra_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
     -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
-    -v "$home_volume:/home/bot" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image"
+    -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image"
