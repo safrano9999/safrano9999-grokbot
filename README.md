@@ -70,14 +70,21 @@ Der lokale noVNC-Port erlaubt die Bedienung ohne Passwort. Für einen Reverse Pr
 
 Beide Browser verwenden `/home/bot`. Firefox legt neue Profile unter `~/.config/mozilla/firefox/` an und verwendet ein bestehendes `~/.mozilla/firefox/` weiter. Den konkreten Profilordner zeigt `about:profiles`. Chromium verwendet `~/.config/chromium/`, üblicherweise mit dem Unterordner `Default`. Unter `chrome://version` steht der aktive Profilpfad.
 
-Standardmäßig speichert das Bot-Home-Volume beide Profile. Für separate Volumes gib in `./config.sh` bei einem oder beiden Feldern einen Volume-Namen an, zum Beispiel:
+In `./config.sh` wählst du für Firefox und Chromium getrennt zwischen `tmpfs` und `1`. Die Auswahl gilt ab dem nächsten `./run`.
+
+| Wert | Verhalten |
+| --- | --- |
+| `tmpfs` (Vorgabe) | Profil und Browser-Cache starten leer und verfallen beim Beenden des Containers. Ein Browser-Neustart im selben Desktop behält die Daten. |
+| `1` | Das Profil bleibt im eigenen Podman-Volume `${CONTAINER_NAME}-firefox` bzw. `${CONTAINER_NAME}-chromium` erhalten. |
+
+Beispiel für ein dauerhaftes Firefox-Profil und ein flüchtiges Chromium-Profil:
 
 ```ini
-GROKBOT_FIREFOX_VOLUME=${CONTAINER_NAME}-firefox
-GROKBOT_CHROMIUM_VOLUME=${CONTAINER_NAME}-chromium
+GROKBOT_FIREFOX_STORAGE=1
+GROKBOT_CHROMIUM_STORAGE=tmpfs
 ```
 
-Beende die bisherige Sitzung vor dem Wechsel. Der Starter kopiert den bisherigen Browserordner einmal in ein leeres Ziel-Volume. Bei einem bereits befüllten Volume verwendet er dessen Daten. Leere Felder bedeuten beim nächsten Start wieder das Profil im Bot-Home. Änderungen aus einem separaten Volume bleiben dort.
+Ein neues leeres Profil-Volume übernimmt einmalig den bisherigen Browserordner aus dem Bot-Home. Ein vorhandenes Volume behält seine Daten beim Wechsel zwischen den Modi. Frühere explizite Volumenamen aus `GROKBOT_FIREFOX_VOLUME` und `GROKBOT_CHROMIUM_VOLUME` verwendet der Starter weiterhin im dauerhaften Modus. Ohne neue Speicherauswahl bleiben diese Volumes aktiv.
 
 ## Rootmode und Dateirechte
 
