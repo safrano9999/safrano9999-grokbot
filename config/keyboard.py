@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 
 def query(*args):
@@ -74,14 +75,25 @@ def main():
     if override:
         if not re.fullmatch(r"[a-zA-Z0-9_-]+(?:,[a-zA-Z0-9_-]+)*", override):
             raise SystemExit("GROKBOT_KEYBOARD_LAYOUT expects an XKB layout code such as de.")
+        print(f"Keyboard layout: {override} (launcher override)", file=sys.stderr)
         print(f"XKB_DEFAULT_LAYOUT={override}")
         # Clear a variant inherited from a different host layout in both compositors.
         variant = environment["variant"] if environment["layout"] == override else ""
         print(f"XKB_DEFAULT_VARIANT={variant or ''}")
         return
-    settings = session_layout()
-    if not settings:
-        settings = environment if environment["layout"] else system_layout()
+    if environment["layout"]:
+        settings = environment
+        source = "launcher environment"
+    else:
+        settings = session_layout()
+        source = "desktop session"
+        if not settings:
+            settings = system_layout()
+            source = "system keyboard settings"
+    if settings.get("layout"):
+        print(f"Keyboard layout: {settings['layout']} ({source})", file=sys.stderr)
+    else:
+        print("Keyboard layout: using compositor defaults (host layout unavailable)", file=sys.stderr)
     for field in fields:
         key = "XKB_DEFAULT_" + field.upper()
         value = settings.get(field, environment[field])
