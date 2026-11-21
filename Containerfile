@@ -47,6 +47,7 @@ RUN --mount=type=bind,target=/src \
     scripts=/usr/local/share/safrano9999-grokbot && \
     install -d "$scripts/config" && \
     install -m 0755 /src/run /src/config.sh /src/with-browser /src/bwrap /src/desktop-session /src/novnc-server /src/launcher-menu "$scripts/" && \
+    install -m 0644 /src/config/keyboard.py "$scripts/config/" && \
     install -m 0755 /src/config/config.sh "$scripts/config/" && \
     install -m 0644 /src/microbin-logo.png /src/microbin-LICENSE /src/env.example /src/config.conf_example /src/container.example "$scripts/" && \
     grep -Fq "readSetting('controlbar_pos') === 'right'" /usr/share/novnc/app/ui.js && \

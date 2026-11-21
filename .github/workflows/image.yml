@@ -10,6 +10,7 @@ on:
       - run
       - config.sh
       - config/config.sh
+      - config/keyboard.py
       - with-browser
       - bwrap
       - desktop-session
@@ -55,6 +56,7 @@ jobs:
             scripts=/usr/local/share/safrano9999-grokbot
             for file in run config.sh config/config.sh with-browser bwrap desktop-session novnc-server launcher-menu; do test -x "$scripts/$file"; done
             for file in env.example config.conf_example container.example; do test -r "$scripts/$file"; done
+            XDG_CURRENT_DESKTOP= XKB_DEFAULT_LAYOUT=de python3 "$scripts/config/keyboard.py" | grep -Fx "XKB_DEFAULT_LAYOUT=de"
             test "$(command -v bwrap)" = /usr/local/bin/bwrap
             test -x /usr/bin/setpriv && test -x /usr/bin/bwrap
             test ! -e "$scripts/.env"

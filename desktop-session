@@ -19,7 +19,12 @@ if [[ ${GROKBOT_NOVNC_ENABLED:-0} == 1 ]]; then
     XDG_RUNTIME_DIR=$(mktemp -d "$XDG_RUNTIME_DIR/desktop.XXXXXXXX")
     mkdir "$XDG_RUNTIME_DIR/labwc"
     backend=headless
-    if [[ ${GROKBOT_LOCAL_WINDOW:-1} == 1 ]]; then backend=wayland; fi
+    vnc_args=()
+    if [[ ${GROKBOT_LOCAL_WINDOW:-1} == 1 ]]; then
+        backend=wayland
+        # The local window controls the output size; viewers can scale their copy.
+        vnc_args+=(--disable-resizing)
+    fi
     WAYLAND_DISPLAY="$parent_display" WLR_BACKENDS="$backend" WLR_RENDERER=pixman \
         labwc -C "$XDG_RUNTIME_DIR/labwc" -t "Grok Bot" &
     children+=("$!")
@@ -35,7 +40,7 @@ if [[ ${GROKBOT_NOVNC_ENABLED:-0} == 1 ]]; then
     done
     [[ -n $WAYLAND_DISPLAY ]] || { echo "The noVNC desktop failed to start." >&2; exit 1; }
     dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR
-    wayvnc --config=/dev/null --unix-socket "$XDG_RUNTIME_DIR/vnc.sock" &
+    wayvnc "${vnc_args[@]}" --config=/dev/null --unix-socket "$XDG_RUNTIME_DIR/vnc.sock" &
     children+=("$!")
     "$scripts/novnc-server" "$XDG_RUNTIME_DIR/vnc.sock" &
     children+=("$!")

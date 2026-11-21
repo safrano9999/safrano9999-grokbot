@@ -8,6 +8,7 @@
 !config/
 config/*
 !config/config.sh
+!config/keyboard.py
 !env.example
 !config.conf_example
 !container.example

@@ -197,6 +197,14 @@ while IFS='=' read -r key entry || [[ -n $key ]]; do
 done <"$settings"
 runtime=${XDG_RUNTIME_DIR:?}
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
+keyboard_env=()
+keyboard_args=()
+keyboard_settings=$(python3 "$directory/config/keyboard.py")
+while IFS= read -r setting; do
+    [[ -n $setting ]] || continue
+    keyboard_env+=("$setting")
+    keyboard_args+=(--env "$setting")
+done <<< "$keyboard_settings"
 # Bind pasta to the physical internet uplink, even when Tailscale installs routes.
 uplink=$(ip -j -4 route show default | python3 -c 'import json,sys; print(min(json.load(sys.stdin), key=lambda x: x.get("metric", 0))["dev"])')
 [[ -e /sys/class/net/$uplink/device ]] || fail "The default route does not use a physical network interface."
@@ -301,7 +309,34 @@ if [[ $local_window == 1 ]]; then
         display_args=(--x11-display "$DISPLAY")
         platform=xcb
     fi
-    env XDG_RUNTIME_DIR="$state" DBUS_SESSION_BUS_ADDRESS="unix:path=$state/unused-bus" \
+    kwin_env=()
+    if [[ $novnc == 1 ]]; then
+        # Only the shared desktop surface fills the output. The applications
+        # inside it remain independent windows managed by labwc.
+        script="$state/kwin-data/kwin/scripts/grok-desktop"
+        mkdir -p "$state/kwin-config" "$script/contents/code"
+        printf '%s\n' '[Plugins]' 'grok-desktopEnabled=true' >"$state/kwin-config/kwinrc"
+        cat >"$script/metadata.json" <<'JSON'
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {"Id": "grok-desktop", "Name": "Fit Grok desktop"},
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}
+JSON
+        cat >"$script/contents/code/main.js" <<'JS'
+function fitDesktop(window) {
+    if (window.resourceClass === "labwc") {
+        window.fullScreen = true;
+    }
+}
+workspace.windowAdded.connect(fitDesktop);
+workspace.windowList().forEach(fitDesktop);
+JS
+        kwin_env=("XDG_CONFIG_HOME=$state/kwin-config" "XDG_DATA_HOME=$state/kwin-data")
+    fi
+    if (( ${#keyboard_env[@]} )); then kwin_env+=(KWIN_XKB_DEFAULT_KEYMAP=1); fi
+    env "${kwin_env[@]}" "${keyboard_env[@]}" XDG_RUNTIME_DIR="$state" DBUS_SESSION_BUS_ADDRESS="unix:path=$state/unused-bus" \
         QT_QPA_PLATFORM="$platform" WAYLAND_DISPLAY="$parent_socket" \
         kwin_wayland "${display_args[@]}" --socket wayland-bot --no-lockscreen \
         --no-kactivities --no-global-shortcuts --width 1280 --height 800 >"$state/kwin.log" 2>&1 &
@@ -368,7 +403,7 @@ podman run --rm --cidfile "$state/app.cid" --name "$name" --hostname "${name:0:6
     "${app_security[@]}" --security-opt=no-new-privileges --http-proxy=false --env HOME=/home/bot \
     --tz="$timezone" --env "GROKBOT_DEFAULT_BROWSER=$browser" \
     --shm-size=0 "${extra_args[@]}" "${microbin_args[@]}" "${shared_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
-    "${display_mounts[@]}" --env "GROKBOT_LOCAL_WINDOW=$local_window" --env "GROKBOT_NOVNC_ENABLED=$novnc" \
+    "${display_mounts[@]}" "${keyboard_args[@]}" --env "GROKBOT_LOCAL_WINDOW=$local_window" --env "GROKBOT_NOVNC_ENABLED=$novnc" \
     -v "$home_volume" "${profile_mounts[@]}" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &
 app_client=$!
 wait "$app_client"
