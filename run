@@ -77,18 +77,33 @@ esac
 microbin=$(read_setting "$directory/config.conf" GROKBOT_MICROBIN_ENABLED)
 microbin=${microbin:-false}
 microbin_args=(--env "GROKBOT_MICROBIN_ENABLED=$microbin")
+local_window=$(read_setting "$directory/config.conf" GROKBOT_LOCAL_WINDOW)
+local_window=${local_window:-1}
+novnc=$(read_setting "$directory/config.conf" GROKBOT_NOVNC_ENABLED)
+novnc=${novnc:-0}
+[[ $local_window == 0 || $local_window == 1 ]] || fail "GROKBOT_LOCAL_WINDOW erwartet 0 oder 1."
+[[ $novnc == 0 || $novnc == 1 ]] || fail "GROKBOT_NOVNC_ENABLED erwartet 0 oder 1."
+[[ $local_window == 1 || $novnc == 1 ]] || fail "Lokales Fenster oder noVNC aktivieren."
+
 tcp_forward="-t,none"
+declare -A host_ports=()
+publish_loopback() {
+    local key=$1 target=$2 port
+    port=$(read_setting "$directory/config.conf" "$key")
+    case "$port" in ""|blank|null) return ;; esac
+    [[ $port =~ ^[0-9]{1,5}$ ]] && (( 10#$port > 0 && 10#$port <= 65535 )) ||
+        fail "$key erwartet einen Port von 1 bis 65535 oder ein leeres Feld."
+    port=$((10#$port))
+    [[ -z ${host_ports[$port]:-} ]] || fail "$key und ${host_ports[$port]} verwenden denselben Host-Port $port."
+    host_ports[$port]=$key
+    if [[ $tcp_forward == "-t,none" ]]; then tcp_forward="--host-lo-to-ns-lo"; fi
+    tcp_forward+=",-t,127.0.0.1/$port:$target"
+}
+if [[ $novnc == 1 ]]; then publish_loopback GROKBOT_NOVNC_PUBLISH_PORT 6080; fi
 case "$microbin" in
     false) ;;
     true)
-        publish=$(read_setting "$directory/config.conf" GROKBOT_MICROBIN_PUBLISH_PORT)
-        case "$publish" in
-            ""|blank|null) ;;
-            *)
-                [[ $publish =~ ^[0-9]{1,5}$ ]] && (( 10#$publish > 0 && 10#$publish <= 65535 )) ||
-                    fail "GROKBOT_MICROBIN_PUBLISH_PORT erwartet einen Port von 1 bis 65535 oder ein leeres Feld."
-                tcp_forward="--host-lo-to-ns-lo,-t,127.0.0.1/$((10#$publish)):8080" ;;
-        esac
+        publish_loopback GROKBOT_MICROBIN_PUBLISH_PORT 8080
         storage=$(read_setting "$directory/config.conf" GROKBOT_MICROBIN_STORAGE)
         case "$storage" in
             ""|blank|tmpfs)
@@ -252,34 +267,38 @@ if [[ $tailscale_mode == 1 ]]; then
 fi
 # A nested compositor presents a single window. Its private socket is the only
 # display connection the app gets, including on a desktop reached through X11.
-parent_socket=${WAYLAND_DISPLAY:-wayland-0}
-[[ $parent_socket == /* ]] || parent_socket="$runtime/$parent_socket"
-if [[ -S $parent_socket ]]; then
-    display_args=(--wayland-display "$parent_socket")
-    platform=wayland
-else
-    [[ -n ${DISPLAY:-} ]] || fail "Kein Desktop-Display gefunden."
-    display_args=(--x11-display "$DISPLAY")
-    platform=xcb
+display_mounts=()
+if [[ $local_window == 1 ]]; then
+    parent_socket=${WAYLAND_DISPLAY:-wayland-0}
+    [[ $parent_socket == /* ]] || parent_socket="$runtime/$parent_socket"
+    if [[ -S $parent_socket ]]; then
+        display_args=(--wayland-display "$parent_socket")
+        platform=wayland
+    else
+        [[ -n ${DISPLAY:-} ]] || fail "Kein Desktop-Display gefunden."
+        display_args=(--x11-display "$DISPLAY")
+        platform=xcb
+    fi
+    env XDG_RUNTIME_DIR="$state" DBUS_SESSION_BUS_ADDRESS="unix:path=$state/unused-bus" \
+        QT_QPA_PLATFORM="$platform" WAYLAND_DISPLAY="$parent_socket" \
+        kwin_wayland "${display_args[@]}" --socket wayland-bot --no-lockscreen \
+        --no-kactivities --no-global-shortcuts --width 1280 --height 800 >"$state/kwin.log" 2>&1 &
+    compositor=$!
+    for ((i=0; i<100; i++)); do
+        [[ -S $state/wayland-bot ]] && break
+        kill -0 "$compositor" 2>/dev/null || break
+        sleep .1
+    done
+    [[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
+    display_mounts=(-v "$state/wayland-bot:/run/bot/wayland-0:ro")
 fi
-env XDG_RUNTIME_DIR="$state" DBUS_SESSION_BUS_ADDRESS="unix:path=$state/unused-bus" \
-    QT_QPA_PLATFORM="$platform" WAYLAND_DISPLAY="$parent_socket" \
-    kwin_wayland "${display_args[@]}" --socket wayland-bot --no-lockscreen \
-    --no-kactivities --no-global-shortcuts --width 1280 --height 800 >"$state/kwin.log" 2>&1 &
-compositor=$!
-for ((i=0; i<100; i++)); do
-    [[ -S $state/wayland-bot ]] && break
-    kill -0 "$compositor" 2>/dev/null || break
-    sleep .1
-done
-[[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
 # Chromium uses chroot inside its own namespace to sandbox renderer processes.
 podman run --rm --cidfile "$state/app.cid" --name "$name" --hostname "${name:0:63}" \
     --userns="keep-id:uid=$app_uid,gid=$app_uid" --user="$app_uid:$app_uid" --network="container:$network" \
     "${app_security[@]}" --security-opt=no-new-privileges --http-proxy=false --env HOME=/home/bot \
     --tz="$timezone" --env "GROKBOT_DEFAULT_BROWSER=$browser" \
     --shm-size=0 "${extra_args[@]}" "${microbin_args[@]}" "${shared_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
-    -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
+    "${display_mounts[@]}" --env "GROKBOT_LOCAL_WINDOW=$local_window" --env "GROKBOT_NOVNC_ENABLED=$novnc" \
     -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &
 app_client=$!
 wait "$app_client"

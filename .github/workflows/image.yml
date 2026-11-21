@@ -13,6 +13,7 @@ on:
       - with-browser
       - bwrap
       - desktop-session
+      - novnc-server
       - launcher-menu
       - env.example
       - config.conf_example
@@ -50,12 +51,12 @@ jobs:
             test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" grok-bot)" = 1.2.3-1
             test -x /usr/bin/grok-bot
             scripts=/usr/local/share/safrano9999-grokbot
-            for file in run config.sh config/config.sh with-browser bwrap desktop-session launcher-menu; do test -x "$scripts/$file"; done
+            for file in run config.sh config/config.sh with-browser bwrap desktop-session novnc-server launcher-menu; do test -x "$scripts/$file"; done
             for file in env.example config.conf_example container.example; do test -r "$scripts/$file"; done
             test "$(command -v bwrap)" = /usr/local/bin/bwrap
             test -x /usr/bin/setpriv && test -x /usr/bin/bwrap
             test ! -e "$scripts/.env"
-            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser firefox foot microbin; do
+            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser firefox foot microbin labwc wayvnc websockify; do
               command -v "$tool"
             done
             python3 -c "import gi; gi.require_version(\"Gtk\", \"3.0\"); gi.require_version(\"Gdk\", \"3.0\"); gi.require_version(\"GtkLayerShell\", \"0.1\"); from gi.repository import Gtk, Gdk, GtkLayerShell"
@@ -89,6 +90,27 @@ jobs:
             ffmpeg -loglevel error -i /tmp/test.png -frames:v 1 -f null -
             ldd "/opt/Grok Bot/grok-bot" > /tmp/libs
             if grep "not found" /tmp/libs; then exit 1; fi
+          '
+      - name: Check the headless Wayland desktop and browser endpoint
+        run: |
+          # Keep the session open during the probe without logging in to Grok.
+          printf '#!/bin/sh\nexec sleep 90\n' > "$RUNNER_TEMP/grok-stub"
+          chmod 755 "$RUNNER_TEMP/grok-stub"
+          docker run -d --name novnc-test --network none --read-only --cap-drop ALL \
+            --tmpfs /tmp:mode=1777 --tmpfs /run/bot:uid=1000,gid=1000,mode=0700 \
+            -v "$RUNNER_TEMP/grok-stub:/usr/bin/grok-bot:ro" -v novnc-test-home:/home/bot \
+            -e GROKBOT_NOVNC_ENABLED=1 -e GROKBOT_LOCAL_WINDOW=0 "$IMAGE:$GITHUB_SHA"
+          trap 'docker logs novnc-test; docker rm -f novnc-test' EXIT
+          docker exec novnc-test bash -ec '
+            url=http://127.0.0.1:6080
+            curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$url/" -o /tmp/index
+            grep -q noVNC /tmp/index
+            test -S /run/bot/desktop.*/vnc.sock
+            upgrade=(-H "Connection: Upgrade" -H "Upgrade: websocket"
+                     -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" -H "Sec-WebSocket-Version: 13")
+            test "$(curl -sS -o /dev/null -w "%{http_code}" "${upgrade[@]}" -H "Origin: https://example.invalid" "$url/websockify")" = 403
+            curl -s --max-time 3 "${upgrade[@]}" -H "Origin: $url" "$url/websockify" > /tmp/frame || test "$?" = 28
+            grep -aq "RFB 003.008" /tmp/frame
           '
       - name: Check MicroBin with a read-only root and temporary data
         run: |

@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Serve the packaged noVNC UI and its same-origin loopback WebSocket."""
+import re
+import sys
+
+from websockify.websocketproxy import ProxyRequestHandler, WebSocketProxy
+
+
+class LoopbackDesktop(ProxyRequestHandler):
+    def handle_upgrade(self):
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        # A local reverse proxy may preserve its public name in this header.
+        forwarded = self.headers.get("X-Forwarded-Host")
+        origins = {f"{scheme}://{name}" for name in (host, forwarded) if name
+                   for scheme in ("http", "https")}
+        if not re.fullmatch(r"(?:127\.0\.0\.1|localhost)(?::[0-9]+)?", host) or origin not in origins:
+            self.send_error(403, "Open noVNC on localhost or 127.0.0.1")
+            return
+        super().handle_upgrade()
+
+    def end_headers(self):
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        super().end_headers()
+
+
+if __name__ == "__main__":
+    WebSocketProxy(LoopbackDesktop, listen_host="127.0.0.1", listen_port=6080,
+                   unix_target=sys.argv[1], web="/usr/share/novnc",
+                   file_only=True).start_server()

@@ -13,3 +13,4 @@ config/*
 !container.example
 !desktop-session
 !launcher-menu
+!novnc-server

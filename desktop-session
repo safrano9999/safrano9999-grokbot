@@ -11,6 +11,36 @@ trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
+# Both local and remote input go to the same wlroots seat. In windowed
+# mode labwc itself is a client of the private KWin Wayland socket.
+if [[ ${GROKBOT_NOVNC_ENABLED:-0} == 1 ]]; then
+    parent_display=$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-wayland-0}
+    export XDG_RUNTIME_DIR
+    XDG_RUNTIME_DIR=$(mktemp -d "$XDG_RUNTIME_DIR/desktop.XXXXXXXX")
+    mkdir "$XDG_RUNTIME_DIR/labwc"
+    backend=headless
+    if [[ ${GROKBOT_LOCAL_WINDOW:-1} == 1 ]]; then backend=wayland; fi
+    WAYLAND_DISPLAY="$parent_display" WLR_BACKENDS="$backend" WLR_RENDERER=pixman \
+        labwc -C "$XDG_RUNTIME_DIR/labwc" -t "Grok Bot" &
+    children+=("$!")
+    compositor=$!
+    export WAYLAND_DISPLAY
+    WAYLAND_DISPLAY=
+    for ((i=0; i<150; i++)); do
+        for socket in "$XDG_RUNTIME_DIR"/wayland-*; do
+            if [[ -S $socket ]]; then WAYLAND_DISPLAY=${socket##*/}; break 2; fi
+        done
+        kill -0 "$compositor" 2>/dev/null || break
+        sleep .1
+    done
+    [[ -n $WAYLAND_DISPLAY ]] || { echo "Der noVNC-Desktop konnte nicht starten." >&2; exit 1; }
+    dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR
+    wayvnc --config=/dev/null --unix-socket "$XDG_RUNTIME_DIR/vnc.sock" &
+    children+=("$!")
+    "$scripts/novnc-server" "$XDG_RUNTIME_DIR/vnc.sock" &
+    children+=("$!")
+fi
+
 grok_args=(--ozone-platform=wayland --disable-gpu)
 if (( EUID == 0 )); then
     # On first use Podman copies the image's bot-owned home into the named

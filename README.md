@@ -24,7 +24,7 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:latest
 | Vorlage | Lokale Datei | Inhalt |
 | --- | --- | --- |
 | `env.example` | `.env` | Tailscale-Schalter und optionaler, verdeckt abgefragter `TS_AUTHKEY` |
-| `config.conf_example` | `config.conf` | Host-Arbeitsordner, Standardbrowser, Zeitzone, Rootmode und MicroBin |
+| `config.conf_example` | `config.conf` | Host-Arbeitsordner, Standardbrowser, Zeitzone, Rootmode, MicroBin und Anzeige |
 | `container.example` | `container.conf` | Image, Containername, Named Volumes, `ADDITIONAL_LINE` und optionale `SHARED_FOLDER` |
 
 Wähle den Browser mit `./config.sh` oder setze in `config.conf` die Zeile `GROKBOT_DEFAULT_BROWSER=firefox` bzw. `GROKBOT_DEFAULT_BROWSER=chromium`. Beim nächsten `./run` wird die Auswahl im vorhandenen Bot-Profil angewendet. Ältere Konfigurationen ohne diese Zeile behalten ihre bisherige Browserzuordnung.
@@ -51,6 +51,20 @@ Für einen Bild-Upload kopiere die Datei auf dem Host in einen freigegebenen Ord
 Verdeckt Firefox den Bot, doppelklicke bei maximiertem Firefox auf eine freie Stelle seiner Titelleiste. Ziehe Firefox zur Seite und klicke ins Grok-Fenster. Die äußere Titelleiste gehört dem gesamten verschachtelten Desktop. Im Firefox-Vollbild blendet `F11` die Titelleiste wieder ein.
 
 Der Starter bindet standardmäßig den gesamten vorhandenen Ordner `~/.grokbot` des startenden Benutzers schreibbar unter `/work` ein. Damit sind dort auch die Einstellungen und die Datei `local-exec-daemon-credential.json` der nativen Installation für den Bot zugänglich. Ein eigenes Podman-Volume namens `safrano9999-grokbot-home` speichert das Bot-Profil. Wähle einen Arbeitsordner, dessen Inhalt der Bot lesen, verändern und über das Internet übertragen darf. Der Starter reicht das Host-Home, den Sitzungsbus, SSH-Agent, X11- und Tailscale-Sockets nicht durch.
+
+## Lokales Fenster und noVNC
+
+| `GROKBOT_LOCAL_WINDOW` | `GROKBOT_NOVNC_ENABLED` | Anzeige |
+| --- | --- | --- |
+| 1 | 0 | Lokales KWin-Fenster (Vorgabe) |
+| 1 | 1 | Dieselbe Sitzung im Fenster und im Browser |
+| 0 | 1 | Sitzung im Browser, auch auf einem Host ohne grafische Anmeldung |
+
+Bei aktiviertem noVNC fragt `./config.sh` nach `GROKBOT_NOVNC_PUBLISH_PORT`. Leer bleibt der Dienst auf dem Loopback des Containers unter Port 6080. Für den Host-Browser gib z. B. `16080` ein und öffne `http://127.0.0.1:16080/`. Klicke auf **Verbinden**. MicroBin und noVNC benötigen bei gleichzeitiger Veröffentlichung unterschiedliche Host-Ports. Beide Anzeigemodi auszuschalten beendet den Starter mit einer Fehlermeldung.
+
+Bei noVNC verwaltet labwc den Grok-Desktop im Container. wayvnc erfasst seinen Bildschirminhalt und empfängt Eingaben über einen privaten Unix-Socket. Links öffnet die Grok-Lasche Firefox, Chromium und foot. Rechts sitzt im Browser die verschiebbare noVNC-Steuerung. Das Schließen des Browser-Tabs trennt die Verbindung. Die Sitzung endet mit Grok oder mit Strg+C im Starter.
+
+Der lokale noVNC-Port erlaubt die Bedienung ohne Passwort. Für einen Reverse Proxy mit externer Domain gehört eine Zugangskontrolle vor den Dienst. Das Backend erwartet den Host-Header des Loopback-Upstreams und beim Zugriff über einen Proxy die ursprüngliche Domain in `X-Forwarded-Host`. Bei Caddy setzt `header_up Host {upstream_hostport}` im `reverse_proxy`-Block den Upstream-Host.
 
 ## Rootmode und Dateirechte
 
@@ -80,7 +94,7 @@ Nach Freigabe kann der Bot über SOCKS5 auf `127.0.0.1:1055` die für sein Gerä
 
 ## Netzwerk
 
-Ein separater, rootloser Netzwerk-Namespace verwendet den physischen IPv4-Uplink. Der Starter richtet darin die Firewall ein, bevor er den Bot startet. Freigegeben sind öffentliches HTTP, HTTPS und HTTP/3 sowie DNS zu 1.1.1.1 und 9.9.9.9. Private Adressen, der Tailscale-Adressbereich, Link-Local, lokale Routen und ausgehendes SSH sind gesperrt. IPv6 ist auf den containerinternen Loopback beschränkt. Nur ein ausdrücklich konfigurierter MicroBin-Port wird bei aktiviertem Dienst auf dem Host-Loopback veröffentlicht.
+Ein separater, rootloser Netzwerk-Namespace verwendet den physischen IPv4-Uplink. Der Starter richtet darin die Firewall ein, bevor er den Bot startet. Freigegeben sind öffentliches HTTP, HTTPS und HTTP/3 sowie DNS zu 1.1.1.1 und 9.9.9.9. Private Adressen, der Tailscale-Adressbereich, Link-Local, lokale Routen und ausgehendes SSH sind gesperrt. IPv6 ist auf den containerinternen Loopback beschränkt. MicroBin und noVNC werden jeweils nur bei aktiviertem Dienst und ausdrücklich konfiguriertem Host-Port auf dem IPv4-Loopback veröffentlicht.
 
 Der Starter setzt standardmäßig kein RAM-Limit. Mit `ShmSize=0` kann der gemeinsam genutzte Speicher unter `/dev/shm` nach Bedarf wachsen.
 

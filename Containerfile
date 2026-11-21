@@ -28,6 +28,9 @@ RUN curl -fLsS --retry 3 https://github.com/szabodanika/microbin/releases/downlo
     tar -xzf /tmp/microbin.tar.gz -C /usr/local/bin microbin && \
     rm /tmp/microbin.tar.gz && install -d -m 0700 -o bot -g bot /microbin
 
+RUN --mount=type=cache,target=/var/cache/libdnf5 \
+    dnf -y --setopt=install_weak_deps=False install labwc wayvnc novnc python3-websockify
+
 # Install both browsers together, immediately below the Grok Bot package.
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
     dnf -y --setopt=install_weak_deps=False install chromium firefox google-noto-color-emoji-fonts foot gtk-layer-shell python3-gobject-base gobject-introspection
@@ -43,9 +46,11 @@ RUN --mount=type=cache,target=/var/cache/libdnf5 \
 RUN --mount=type=bind,target=/src \
     scripts=/usr/local/share/safrano9999-grokbot && \
     install -d "$scripts/config" && \
-    install -m 0755 /src/run /src/config.sh /src/with-browser /src/bwrap /src/desktop-session /src/launcher-menu "$scripts/" && \
+    install -m 0755 /src/run /src/config.sh /src/with-browser /src/bwrap /src/desktop-session /src/novnc-server /src/launcher-menu "$scripts/" && \
     install -m 0755 /src/config/config.sh "$scripts/config/" && \
     install -m 0644 /src/env.example /src/config.conf_example /src/container.example "$scripts/" && \
+    grep -Fq "readSetting('controlbar_pos') === 'right'" /usr/share/novnc/app/ui.js && \
+    sed -i "s/readSetting('controlbar_pos') === 'right'/readSetting('controlbar_pos', 'right') === 'right'/" /usr/share/novnc/app/ui.js && \
     ln -s "$scripts/bwrap" /usr/local/bin/bwrap && \
     ln -s "$scripts/with-browser" /usr/local/bin/with-browser && \
     desktop=$(rpm -ql firefox | sed -nE 's@^/usr/share/applications/((org\.mozilla\.)?firefox\.desktop)$@\1@p') && \

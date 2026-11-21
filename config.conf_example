@@ -39,3 +39,19 @@ GROKBOT_MICROBIN_PUBLISH_PORT=
 #choices: tmpfs volume
 #default-preset: tmpfs
 GROKBOT_MICROBIN_STORAGE=tmpfs
+
+# Anzeige des Grok-Desktops im lokalen Fenster (1 = an).
+#prompt-again: GROKBOT_LOCAL_WINDOW GROKBOT_NOVNC_ENABLED GROKBOT_NOVNC_PUBLISH_PORT
+#choices: 1 0
+#default-preset: 1
+GROKBOT_LOCAL_WINDOW=1
+
+# Derselbe Desktop im Browser, auch ohne lokale grafische Sitzung.
+#choices: 1 0
+#default-preset: 0
+GROKBOT_NOVNC_ENABLED=0
+
+# Leeres Feld lässt noVNC auf dem internen Loopback.
+#container-port: GROKBOT_NOVNC_PUBLISH_PORT 6080
+#when: GROKBOT_NOVNC_ENABLED=1
+GROKBOT_NOVNC_PUBLISH_PORT=
