@@ -11,3 +11,5 @@ config/*
 !env.example
 !config.conf_example
 !container.example
+!desktop-session
+!launcher-menu

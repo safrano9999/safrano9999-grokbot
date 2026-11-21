@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+scripts=$(dirname -- "$(realpath -- "$0")")
+children=()
+cleanup() {
+    if (( ${#children[@]} )); then
+        kill "${children[@]}" 2>/dev/null || :
+    fi
+}
+trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+
+grok_args=(--ozone-platform=wayland --disable-gpu)
+if (( EUID == 0 )); then
+    # On first use Podman copies the image's bot-owned home into the named
+    # volume. Adopt the directory and its stock shell files for the mapped UID.
+    if [[ ! -O /home/bot ]]; then
+        for path in /home/bot /home/bot/.bashrc /home/bot/.bash_profile /home/bot/.bash_logout; do
+            if [[ -e $path ]]; then chown -h --from=1000:1000 0:0 -- "$path"; fi
+        done
+    fi
+    # Electron and Chromium require this flag when their main process is root.
+    grok_args+=(--no-sandbox)
+    export CHROMIUM_USER_FLAGS="--no-sandbox --ozone-platform=wayland"
+fi
+if [[ ${GROKBOT_MICROBIN_ENABLED:-false} == true ]]; then
+    (
+        umask 077
+        cd "${MICROBIN_DATA_DIR:?MicroBin-Datenordner fehlt}"
+        exec microbin --bind 127.0.0.1 --port 8080 --editable --disable-telemetry
+    ) &
+    children+=("$!")
+fi
+"$scripts/launcher-menu" &
+children+=("$!")
+/usr/bin/grok-bot "${grok_args[@]}" "$@" &
+grok_pid=$!
+children+=("$grok_pid")
+status=0
+wait -n -p finished "${children[@]}" || status=$?
+if [[ $finished != "$grok_pid" ]]; then
+    echo "Ein Hilfsprozess der Grok-Sitzung wurde beendet (Status $status)." >&2
+    exit 1
+fi
+exit "$status"

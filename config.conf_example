@@ -17,3 +17,25 @@ GROKBOT_TIMEZONE=UTC
 #when: GROKBOT_TIMEZONE=UTC+X
 #default-preset: +1
 GROKBOT_UTC_OFFSET=+1
+
+# Laufzeit als Container-root mit flüchtigem System für Paketinstallationen.
+#prompt-again: GROKBOT_ROOTMODE GROKBOT_MICROBIN_ENABLED GROKBOT_MICROBIN_PUBLISH_PORT GROKBOT_MICROBIN_STORAGE
+#choices: false true
+#default-preset: false
+GROKBOT_ROOTMODE=false
+
+# Optionaler Textaustausch im selben Container.
+#choices: false true
+#default-preset: false
+GROKBOT_MICROBIN_ENABLED=false
+
+# Ohne ausdrückliche Portnummer bleibt MicroBin nur intern erreichbar.
+#container-port: GROKBOT_MICROBIN_PUBLISH_PORT 8080
+#when: GROKBOT_MICROBIN_ENABLED=true
+GROKBOT_MICROBIN_PUBLISH_PORT=
+
+# Speicher für Pastes und Anhänge.
+#when: GROKBOT_MICROBIN_ENABLED=true
+#choices: tmpfs volume
+#default-preset: tmpfs
+GROKBOT_MICROBIN_STORAGE=tmpfs

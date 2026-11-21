@@ -24,7 +24,7 @@ podman pull ghcr.io/safrano9999/safrano9999-grokbot:latest
 | Vorlage | Lokale Datei | Inhalt |
 | --- | --- | --- |
 | `env.example` | `.env` | Tailscale-Schalter und optionaler, verdeckt abgefragter `TS_AUTHKEY` |
-| `config.conf_example` | `config.conf` | Host-Arbeitsordner (Vorgabe `~/.grokbot`), Standardbrowser und Zeitzone |
+| `config.conf_example` | `config.conf` | Host-Arbeitsordner, Standardbrowser, Zeitzone, Rootmode und MicroBin |
 | `container.example` | `container.conf` | Image, Containername, Named Volumes, `ADDITIONAL_LINE` und optionale `SHARED_FOLDER` |
 
 Wähle den Browser mit `./config.sh` oder setze in `config.conf` die Zeile `GROKBOT_DEFAULT_BROWSER=firefox` bzw. `GROKBOT_DEFAULT_BROWSER=chromium`. Beim nächsten `./run` wird die Auswahl im vorhandenen Bot-Profil angewendet. Ältere Konfigurationen ohne diese Zeile behalten ihre bisherige Browserzuordnung.
@@ -44,11 +44,27 @@ SHARED_FOLDER_02=~/Dokumente:/share/dokumente:ro
 
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 
+Die Lasche am linken Rand des Bot-Fensters öffnet ein Menü mit Icons für Firefox, Chromium und das Terminal `foot`. Der Name erscheint beim Überfahren mit der Maus. Ein Klick startet das Programm und klappt das Menü ein. Das Terminal startet in `/work`, dort kannst du z. B. `herdr` aufrufen.
+
 Für einen Bild-Upload kopiere die Datei auf dem Host in einen freigegebenen Ordner. Bei der Vorgabe `~/grokbot-share:/share:rw` öffnest du im Firefox-Dateidialog mit `Strg+L` den Pfad `/share/` und wählst das Bild aus.
 
 Verdeckt Firefox den Bot, doppelklicke bei maximiertem Firefox auf eine freie Stelle seiner Titelleiste. Ziehe Firefox zur Seite und klicke ins Grok-Fenster. Die äußere Titelleiste gehört dem gesamten verschachtelten Desktop. Im Firefox-Vollbild blendet `F11` die Titelleiste wieder ein.
 
 Der Starter bindet standardmäßig den gesamten vorhandenen Ordner `~/.grokbot` des startenden Benutzers schreibbar unter `/work` ein. Damit sind dort auch die Einstellungen und die Datei `local-exec-daemon-credential.json` der nativen Installation für den Bot zugänglich. Ein eigenes Podman-Volume namens `safrano9999-grokbot-home` speichert das Bot-Profil. Wähle einen Arbeitsordner, dessen Inhalt der Bot lesen, verändern und über das Internet übertragen darf. Der Starter reicht das Host-Home, den Sitzungsbus, SSH-Agent, X11- und Tailscale-Sockets nicht durch.
+
+## Rootmode und Dateirechte
+
+`GROKBOT_ROOTMODE=false` ist die Vorgabe. Mit `true` laufen Grok und das Terminal als UID 0 im rootlosen Container. Die beschreibbare Systemschicht erlaubt Paketinstallationen per `dnf` und wird am Sitzungsende entfernt. Podman bildet in beiden Modi den aktiven Benutzer (UID 1000 bzw. 0) auf denselben Host-Benutzer ab. Dadurch bleiben auch regulär angelegte Dateien mit Modus 0600 auf einer schreibbaren Freigabe nach dem Wechsel bearbeitbar. Explizites Ändern von Eigentümer, ACL oder Modus gilt weiterhin. Ein `:ro`-Mount bleibt schreibgeschützt.
+
+Rootmode schaltet die innere Chromium-Sandbox für Grok/Electron und Chromium ab, da beide als UID 0 starten. Die rootlose Podman-Isolation, der Netzwerkfilter und NoNewPrivs gelten weiterhin. Gemountete Profile und Freigaben überleben den Neustart.
+
+## MicroBin
+
+`./config.sh` fragt nach `GROKBOT_MICROBIN_ENABLED` (Vorgabe `false`). Bei `true` läuft MicroBin 2.1.0 während der Grok-Sitzung im selben Container unter `http://127.0.0.1:8080`. Die Paste-Liste ist unter `/pastalist` erreichbar. Für einen veränderbaren Paste wähle beim Anlegen die Bearbeitungsoption.
+
+- `GROKBOT_MICROBIN_PUBLISH_PORT` hat keinen Vorgabewert. Nur eine explizite Portnummer richtet am Host eine TCP-Freigabe auf `127.0.0.1` ein. Bei `18080` verwende im Host-Browser `http://127.0.0.1:18080/pastalist`. Im Grok-Browser bleibt es bei Port 8080. Ein bereits belegter Host-Port muss vor dem Start freigegeben oder geändert werden.
+- `GROKBOT_MICROBIN_STORAGE=tmpfs` (auch bei leerem Feld) speichert Pastes und Anhänge unter `/tmp/microbin` auf einem eigenen tmpfs. Nach dem Containerstopp ist es leer.
+- `GROKBOT_MICROBIN_STORAGE=volume` verwendet das Named Volume `grok-bot-microbin` unter `/microbin`. Beim Wechsel auf tmpfs bleibt der Inhalt des Volumes erhalten.
 
 ## Eigener Tailscale-Knoten
 
@@ -64,10 +80,10 @@ Nach Freigabe kann der Bot über SOCKS5 auf `127.0.0.1:1055` die für sein Gerä
 
 ## Netzwerk
 
-Ein separater, rootloser Netzwerk-Namespace verwendet den physischen IPv4-Uplink. Der Starter richtet darin die Firewall ein, bevor er den Bot startet. Freigegeben sind öffentliches HTTP, HTTPS und HTTP/3 sowie DNS zu 1.1.1.1 und 9.9.9.9. Private Adressen, der Tailscale-Adressbereich, Link-Local, lokale Routen und ausgehendes SSH sind gesperrt. IPv6 ist auf den containerinternen Loopback beschränkt. Es werden keine Ports auf dem Host veröffentlicht.
+Ein separater, rootloser Netzwerk-Namespace verwendet den physischen IPv4-Uplink. Der Starter richtet darin die Firewall ein, bevor er den Bot startet. Freigegeben sind öffentliches HTTP, HTTPS und HTTP/3 sowie DNS zu 1.1.1.1 und 9.9.9.9. Private Adressen, der Tailscale-Adressbereich, Link-Local, lokale Routen und ausgehendes SSH sind gesperrt. IPv6 ist auf den containerinternen Loopback beschränkt. Nur ein ausdrücklich konfigurierter MicroBin-Port wird bei aktiviertem Dienst auf dem Host-Loopback veröffentlicht.
 
 Der Starter setzt standardmäßig kein RAM-Limit. Mit `ShmSize=0` kann der gemeinsam genutzte Speicher unter `/dev/shm` nach Bedarf wachsen.
 
-Der Bot läuft als UID 1000 mit aktivem seccomp und NoNewPrivs. Chromium verwendet für seine eigene Sandbox die Capability SYS_CHROOT im Container.
+Standardmäßig läuft der Bot als UID 1000 mit aktivem seccomp und NoNewPrivs. Chromium verwendet für seine eigene Sandbox die Capability SYS_CHROOT im Container.
 
 Die Beschränkungen gelten für den Start mit `./run`. Die bereits auf dem Host installierte Anwendung hat weiterhin die Rechte ihres Host-Benutzers.

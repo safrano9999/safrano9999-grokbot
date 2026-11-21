@@ -61,6 +61,47 @@ named_mount() {
 home_volume=$(named_mount GROKBOT_VOLUMES /home/bot)
 ts_volume=$(named_mount TAILSCALE_VOLUMES /var/lib/tailscale)
 [[ ${home_volume%%:*} != "${ts_volume%%:*}" ]] || fail "Bot und Tailscale brauchen getrennte Volumes."
+# Map the caller to the active UID in BOTH modes so private files on bind
+# mounts keep the same host owner across restarts. Never chown host shares.
+rootmode=$(read_setting "$directory/config.conf" GROKBOT_ROOTMODE)
+case "${rootmode:-false}" in
+    false) app_uid=1000; app_security=(--read-only --cap-drop=ALL --cap-add=SYS_CHROOT) ;;
+    true)
+        app_uid=0
+        app_security=(--read-only=false --cap-drop=ALL)
+        for capability in CHOWN DAC_OVERRIDE FOWNER FSETID SETUID SETGID SETFCAP SETPCAP SYS_CHROOT; do
+            app_security+=("--cap-add=$capability")
+        done ;;
+    *) fail "GROKBOT_ROOTMODE erwartet false oder true." ;;
+esac
+microbin=$(read_setting "$directory/config.conf" GROKBOT_MICROBIN_ENABLED)
+microbin=${microbin:-false}
+microbin_args=(--env "GROKBOT_MICROBIN_ENABLED=$microbin")
+tcp_forward="-t,none"
+case "$microbin" in
+    false) ;;
+    true)
+        publish=$(read_setting "$directory/config.conf" GROKBOT_MICROBIN_PUBLISH_PORT)
+        case "$publish" in
+            ""|blank|null) ;;
+            *)
+                [[ $publish =~ ^[0-9]{1,5}$ ]] && (( 10#$publish > 0 && 10#$publish <= 65535 )) ||
+                    fail "GROKBOT_MICROBIN_PUBLISH_PORT erwartet einen Port von 1 bis 65535 oder ein leeres Feld."
+                tcp_forward="--host-lo-to-ns-lo,-t,127.0.0.1/$((10#$publish)):8080" ;;
+        esac
+        storage=$(read_setting "$directory/config.conf" GROKBOT_MICROBIN_STORAGE)
+        case "$storage" in
+            ""|blank|tmpfs)
+                microbin_args+=(--tmpfs "/tmp/microbin:rw,nodev,nosuid,noexec,mode=1777"
+                    --env MICROBIN_DATA_DIR=/tmp/microbin) ;;
+            volume)
+                [[ ${home_volume%%:*} != grok-bot-microbin && ${ts_volume%%:*} != grok-bot-microbin ]] ||
+                    fail "MicroBin braucht ein eigenes Named Volume."
+                microbin_args+=(-v grok-bot-microbin:/microbin:rw,U,nocopy --env MICROBIN_DATA_DIR=/microbin) ;;
+            *) fail "GROKBOT_MICROBIN_STORAGE erwartet tmpfs oder volume." ;;
+        esac ;;
+    *) fail "GROKBOT_MICROBIN_ENABLED erwartet false oder true." ;;
+esac
 shared_targets=()
 shared_args=()
 add_shared_folder() {
@@ -148,7 +189,7 @@ trap 'exit 143' TERM
 # The namespace owner runs only sleep. Apply the firewall before joining the app.
 network=$(podman run -d --http-proxy=false --user=1000:1000 --read-only --cap-drop=ALL \
     --security-opt=no-new-privileges --dns=1.1.1.1 --dns=9.9.9.9 --dns-search=. \
-    --network="pasta:-4,--outbound-if4,$uplink,--no-map-gw,-t,none,-u,none,-T,none,-U,none" \
+    --network="pasta:-4,--outbound-if4,$uplink,--no-map-gw,$tcp_forward,-u,none,-T,none,-U,none" \
     --entrypoint=/usr/bin/sleep "$image" infinity)
 netpid=$(podman inspect --format '{{.State.Pid}}' "$network")
 # Include attached networks, local addresses and any more-specific VPN routes.
@@ -233,11 +274,11 @@ for ((i=0; i<100; i++)); do
 done
 [[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
 # Chromium uses chroot inside its own namespace to sandbox renderer processes.
-podman run --rm --cidfile "$state/app.cid" --name "$name" \
-    --userns=keep-id:uid=1000,gid=1000 --user=1000:1000 --network="container:$network" \
-    --cap-drop=ALL --cap-add=SYS_CHROOT --security-opt=no-new-privileges --http-proxy=false \
+podman run --rm --cidfile "$state/app.cid" --name "$name" --hostname "${name:0:63}" \
+    --userns="keep-id:uid=$app_uid,gid=$app_uid" --user="$app_uid:$app_uid" --network="container:$network" \
+    "${app_security[@]}" --security-opt=no-new-privileges --http-proxy=false --env HOME=/home/bot \
     --tz="$timezone" --env "GROKBOT_DEFAULT_BROWSER=$browser" \
-    --read-only --shm-size=0 "${extra_args[@]}" "${shared_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
+    --shm-size=0 "${extra_args[@]}" "${microbin_args[@]}" "${shared_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
     -v "$state/wayland-bot:/run/bot/wayland-0:ro" \
     -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &
 app_client=$!

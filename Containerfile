@@ -23,9 +23,14 @@ RUN curl -fLsS --retry 3 https://github.com/herdrdev/herdr/releases/download/v0.
     echo '14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d  /usr/local/bin/herdr' | sha256sum -c - && \
     chmod 0755 /usr/local/bin/herdr
 
+RUN curl -fLsS --retry 3 https://github.com/szabodanika/microbin/releases/download/v2.1.0/microbin-v2.1.0-x86_64-unknown-linux-musl.tar.gz -o /tmp/microbin.tar.gz && \
+    echo '3d6285b4520340c0611875916a7b1dbfa880973541f044c3d18efce799725f45  /tmp/microbin.tar.gz' | sha256sum -c - && \
+    tar -xzf /tmp/microbin.tar.gz -C /usr/local/bin microbin && \
+    rm /tmp/microbin.tar.gz && install -d -m 0700 -o bot -g bot /microbin
+
 # Install both browsers together, immediately below the Grok Bot package.
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
-    dnf -y --setopt=install_weak_deps=False install chromium firefox google-noto-color-emoji-fonts
+    dnf -y --setopt=install_weak_deps=False install chromium firefox google-noto-color-emoji-fonts foot gtk-layer-shell python3-gobject-base gobject-introspection
 
 # Keep the versioned Grok package above the browser binaries.
 ARG GROK_VERSION=1.2.3-1
@@ -38,7 +43,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5 \
 RUN --mount=type=bind,target=/src \
     scripts=/usr/local/share/safrano9999-grokbot && \
     install -d "$scripts/config" && \
-    install -m 0755 /src/run /src/config.sh /src/with-browser /src/bwrap "$scripts/" && \
+    install -m 0755 /src/run /src/config.sh /src/with-browser /src/bwrap /src/desktop-session /src/launcher-menu "$scripts/" && \
     install -m 0755 /src/config/config.sh "$scripts/config/" && \
     install -m 0644 /src/env.example /src/config.conf_example /src/container.example "$scripts/" && \
     ln -s "$scripts/bwrap" /usr/local/bin/bwrap && \
@@ -51,4 +56,4 @@ RUN --mount=type=bind,target=/src \
 
 ENV HOME=/home/bot XDG_RUNTIME_DIR=/run/bot WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
 USER bot
-ENTRYPOINT ["/usr/local/bin/with-browser","dbus-run-session","--","/usr/bin/grok-bot","--ozone-platform=wayland","--disable-gpu"]
+ENTRYPOINT ["/usr/local/bin/with-browser","dbus-run-session","--","/usr/local/share/safrano9999-grokbot/desktop-session"]

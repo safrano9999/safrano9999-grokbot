@@ -1,0 +1,76 @@
+#!/usr/bin/python3
+"""Mouse-operated launcher on the nested Wayland compositor."""
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
+
+window = Gtk.Window()
+GtkLayerShell.init_for_window(window)
+GtkLayerShell.set_namespace(window, "grokbot-launcher")
+GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
+GtkLayerShell.set_anchor(window, GtkLayerShell.Edge.LEFT, True)
+GtkLayerShell.set_keyboard_mode(window, GtkLayerShell.KeyboardMode.NONE)
+window.set_resizable(False)
+window.set_name("launcher")
+style = Gtk.CssProvider()
+style.load_from_data(b"""
+#launcher { background: #27303a; border-radius: 0 8px 8px 0; }
+#launcher button { background: transparent; border: none; box-shadow: none;
+  color: #f4f4f4; min-width: 0; min-height: 0; padding: 6px; }
+#launcher button:hover { background: #405369; }
+""")
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style,
+                                        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+row = Gtk.Box()
+window.add(row)
+apps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+row.pack_start(apps, False, False, 0)
+tab = Gtk.Button()
+tab.get_accessible().set_name("Programmmenü")
+tab.set_valign(Gtk.Align.CENTER)
+row.pack_end(tab, False, False, 0)
+
+
+def expand(opened):
+    apps.set_visible(opened)
+    tab.set_image(Gtk.Image.new_from_icon_name(
+        "pan-start-symbolic" if opened else "pan-end-symbolic", Gtk.IconSize.MENU))
+    window.resize(1, 1)
+
+
+def launch(button, argv):
+    try:
+        GLib.spawn_async(argv, working_directory="/work", flags=GLib.SpawnFlags.SEARCH_PATH)
+    except GLib.Error as error:
+        print(error, file=sys.stderr, flush=True)
+        return
+    expand(False)
+
+
+for label, desktop, argv in (
+    ("Firefox", "org.mozilla.firefox.desktop", ["firefox", "--new-window", "about:blank"]),
+    ("Chromium", "chromium-browser.desktop", ["chromium-browser", "--ozone-platform=wayland", "--new-window", "about:blank"]),
+    ("Terminal", "foot.desktop", ["foot", "--working-directory=/work", "/bin/bash"]),
+):
+    app = Gio.DesktopAppInfo.new(desktop)
+    icon = app.get_icon() if app else None
+    image = Gtk.Image.new_from_gicon(icon or Gio.ThemedIcon.new("application-x-executable"),
+                                     Gtk.IconSize.LARGE_TOOLBAR)
+    button = Gtk.Button()
+    button.set_image(image)
+    button.set_tooltip_text(label)
+    button.get_accessible().set_name(label)
+    button.connect("clicked", launch, argv)
+    apps.pack_start(button, False, False, 0)
+
+tab.connect("clicked", lambda *_: expand(not apps.get_visible()))
+window.connect("destroy", Gtk.main_quit)
+row.show_all()
+expand(False)
+window.show()
+Gtk.main()

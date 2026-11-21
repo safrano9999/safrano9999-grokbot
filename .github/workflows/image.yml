@@ -12,6 +12,8 @@ on:
       - config/config.sh
       - with-browser
       - bwrap
+      - desktop-session
+      - launcher-menu
       - env.example
       - config.conf_example
       - container.example
@@ -48,14 +50,16 @@ jobs:
             test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" grok-bot)" = 1.2.3-1
             test -x /usr/bin/grok-bot
             scripts=/usr/local/share/safrano9999-grokbot
-            for file in run config.sh config/config.sh with-browser bwrap; do test -x "$scripts/$file"; done
+            for file in run config.sh config/config.sh with-browser bwrap desktop-session launcher-menu; do test -x "$scripts/$file"; done
             for file in env.example config.conf_example container.example; do test -r "$scripts/$file"; done
             test "$(command -v bwrap)" = /usr/local/bin/bwrap
             test -x /usr/bin/setpriv && test -x /usr/bin/bwrap
             test ! -e "$scripts/.env"
-            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser firefox; do
+            for tool in git gh jq rg python3 pip3 node npm pdftotext pdfinfo pdftoppm qpdf pandoc libreoffice magick ffmpeg tailscale tailscaled herdr chromium-browser firefox foot microbin; do
               command -v "$tool"
             done
+            python3 -c "import gi; gi.require_version(\"Gtk\", \"3.0\"); gi.require_version(\"Gdk\", \"3.0\"); gi.require_version(\"GtkLayerShell\", \"0.1\"); from gi.repository import Gtk, Gdk, GtkLayerShell"
+            test "$(microbin --version)" = "microbin 2.1.0"
             herdr --version
             tailscale version
             chromium-browser --version
@@ -86,6 +90,17 @@ jobs:
             ldd "/opt/Grok Bot/grok-bot" > /tmp/libs
             if grep "not found" /tmp/libs; then exit 1; fi
           '
+      - name: Check MicroBin with a read-only root and temporary data
+        run: |
+          docker run --rm --read-only --network none --cap-drop ALL --user 1000:1000 \
+            --tmpfs /tmp/microbin:mode=1777 -e MICROBIN_DATA_DIR=/tmp/microbin \
+            --entrypoint bash "$IMAGE:$GITHUB_SHA" -ec '
+              cd "$MICROBIN_DATA_DIR"
+              microbin --bind 127.0.0.1 --port 8080 --editable --disable-telemetry &
+              curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/pastalist >/dev/null
+              test "$(curl -sS -o /dev/null -w "%{http_code}" -F content=ci-paste -F expiration=1hour http://127.0.0.1:8080/upload)" = 302
+              grep -aq ci-paste database.sqlite
+            '
       - name: Switch browsers in the same persistent bot profile
         run: |
           for choice in firefox chromium firefox; do
