@@ -8,6 +8,9 @@ GROKBOT_WORKDIR=~/.grokbot
 #default-preset: firefox
 GROKBOT_DEFAULT_BROWSER=firefox
 
+# Optional XKB layout override. Leave empty to follow the host keyboard layout.
+GROKBOT_KEYBOARD_LAYOUT=
+
 # Bot desktop time zone. CE(S)T follows daylight saving time in Vienna.
 #choices: UTC CE(S)T UTC+X
 #default-preset: UTC

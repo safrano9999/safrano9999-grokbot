@@ -199,7 +199,11 @@ runtime=${XDG_RUNTIME_DIR:?}
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
 keyboard_env=()
 keyboard_args=()
-keyboard_settings=$(python3 "$directory/config/keyboard.py")
+keyboard_layout=${GROKBOT_KEYBOARD_LAYOUT:-$(read_setting "$directory/config.conf" GROKBOT_KEYBOARD_LAYOUT)}
+case "$keyboard_layout" in
+    ""|blank|null) keyboard_layout= ;;
+esac
+keyboard_settings=$(GROKBOT_KEYBOARD_LAYOUT="$keyboard_layout" python3 "$directory/config/keyboard.py")
 while IFS= read -r setting; do
     [[ -n $setting ]] || continue
     keyboard_env+=("$setting")

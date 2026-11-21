@@ -3,6 +3,7 @@ import configparser
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 
@@ -69,6 +70,15 @@ def system_layout():
 def main():
     fields = ("layout", "variant", "options", "model", "rules")
     environment = {key: os.environ.get("XKB_DEFAULT_" + key.upper()) for key in fields}
+    override = os.environ.get("GROKBOT_KEYBOARD_LAYOUT")
+    if override:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+(?:,[a-zA-Z0-9_-]+)*", override):
+            raise SystemExit("GROKBOT_KEYBOARD_LAYOUT expects an XKB layout code such as de.")
+        print(f"XKB_DEFAULT_LAYOUT={override}")
+        # Clear a variant inherited from a different host layout in both compositors.
+        variant = environment["variant"] if environment["layout"] == override else ""
+        print(f"XKB_DEFAULT_VARIANT={variant or ''}")
+        return
     settings = session_layout()
     if not settings:
         settings = environment if environment["layout"] else system_layout()

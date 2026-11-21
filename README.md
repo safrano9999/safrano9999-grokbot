@@ -52,7 +52,7 @@ The wizard runs in `--settings-only` mode. The launcher sets up the network and 
 
 The local window contains a separate Wayland desktop. Applications connect to its private display socket. KWin can also show the window on an X11 host session. In the combined local and noVNC mode, the shared desktop fills the local window and follows its size. Grok, browsers and terminals are separate windows on that desktop. Resize or maximize the outer window to change the visible area. Opening web links uses the configured default browser and its usual tab behavior. The browser icons explicitly open new windows.
 
-At startup the launcher reads the active KDE keyboard layout or queries the X11 keymap. If session information is unavailable, it uses the host's XKB environment or systemd keyboard settings. The local compositor and the container use that layout. Restart the session to pick up a subsequent host layout change.
+At startup the launcher reads the active KDE keyboard layout or queries the X11 keymap. If session information is unavailable, it uses the host's XKB environment or systemd keyboard settings. The local compositor and the container use that layout. Restart the session to pick up a subsequent host layout change. To choose a layout for one session, start with `GROKBOT_KEYBOARD_LAYOUT=de ./run`. To keep it across launches, set `GROKBOT_KEYBOARD_LAYOUT=de` in `config.conf`. The command-line environment takes precedence.
 
 The tab on the left opens an icon menu for Grok Bot, Firefox, Chromium and the foot terminal. Hover over an icon to see its name. Clicking an icon starts the application and closes the menu. The terminal opens in `/work`, where you can run tools such as `herdr`.
 
