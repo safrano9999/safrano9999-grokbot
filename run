@@ -313,11 +313,13 @@ if (( ${#profile_names[@]} )); then
     if podman container exists "$name"; then fail "Vor dem Profilwechsel bitte die laufende Grok-Sitzung schließen."; fi
     for i in "${!profile_names[@]}"; do
         volume=${profile_names[i]}
+        # Prepare the nested mountpoint as the mapped desktop user so the
+        # runtime cannot create root-owned .config directories on first use.
         # Read the old home inside an isolated helper. Atomically publish a
         # complete first copy. An existing populated volume takes precedence.
         mount_spec=$(podman run --rm --network none --http-proxy=false --read-only --cap-drop=ALL \
-            --security-opt=no-new-privileges --userns="keep-id:uid=$app_uid,gid=$app_uid" --user="$app_uid:$app_uid" \
-            -v "${home_volume%%:*}:/home/bot:ro" -v "$volume:/profile:nocopy" \
+            --security-opt=no-new-privileges --userns=keep-id:uid=1000,gid=1000 --user=1000:1000 \
+            -v "$home_volume" -v "$volume:/profile:nocopy" \
             --entrypoint /usr/bin/flock "$image" /profile /bin/bash -ec '
                 case "$1" in
                     firefox)
@@ -325,6 +327,7 @@ if (( ${#profile_names[@]} )); then
                         if [[ -d /home/bot/.mozilla/firefox ]]; then target=/home/bot/.mozilla/firefox; fi ;;
                     chromium) target=/home/bot/.config/chromium ;;
                 esac
+                mkdir -p -- "$target"
                 cd /profile
                 subpath=
                 if [[ -d .grokbot-profile ]]; then
@@ -332,7 +335,7 @@ if (( ${#profile_names[@]} )); then
                 elif [[ -z $(find . -mindepth 1 -maxdepth 1 ! -name .grokbot-copy -printf x -quit) ]]; then
                     if [[ -d .grokbot-copy ]]; then find .grokbot-copy -depth -delete; fi
                     mkdir -m 700 .grokbot-copy
-                    if [[ -d $target ]]; then cp -a --no-preserve=ownership -- "$target/." .grokbot-copy/; fi
+                    cp -a --no-preserve=ownership -- "$target/." .grokbot-copy/
                     mv -T .grokbot-copy .grokbot-profile
                     subpath=,volume-subpath=.grokbot-profile
                 fi
