@@ -1281,7 +1281,6 @@ configure_from_example() {
     declare -A repeat_group_fields=()
     declare -A repeat_key_groups=()
     declare -A repeat_optional_complete=()
-    declare -A prompt_again=()
     declare -A repeat_freeform=()
     declare -A repeat_unique=()
     declare -A repeat_one_true=()
@@ -1344,12 +1343,6 @@ configure_from_example() {
             for target_key in $directive; do
                 [[ "$target_key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
                 repeat_optional_complete[$target_key]=1
-            done
-            continue
-        fi
-        if [[ "$stripped" == \#prompt-again:* ]]; then
-            for target_key in ${stripped#\#prompt-again:}; do
-                [[ "$target_key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && prompt_again[$target_key]=1
             done
             continue
         fi
@@ -2105,8 +2098,10 @@ configure_from_example() {
         if [ -n "$repeat_group" ] && [[ -n "${repeat_freeform[$base_key]+x}" ]]; then
             case "${existing,,}" in ""|blank|null) existing_line="" ;; esac
         fi
-        if [[ -v prompt_again[$key] && ( -t 0 || $existing == blank ) ]]; then
-            case "$existing" in ""|blank) ;; *) default=$existing ;; esac
+        # A disabled conditional field carries the sentinel "blank". Once
+        # enabled, collect its first value through the ordinary prompt.
+        if [[ $existing == blank && ( -n $field_when || -n $field_when_not ) ]]; then
+            sed -i "/^${key}=blank$/d" "$target"
             existing_line=""
         fi
         if [ -n "$existing_line" ] && { [ "$required" != "true" ] || [ -n "$existing" ]; }; then
@@ -2353,10 +2348,6 @@ configure_from_example() {
             echo "    $key required"
         done
 
-        if [[ -v prompt_again[$key] ]]; then
-            write_config_value "$target" "$key" "$val"
-            continue
-        fi
         if [ -z "$val" ]; then
             if [ "$required" != "true" ] && openssl_generator_default "$default"; then
                 echo "$key=" >> "$target"

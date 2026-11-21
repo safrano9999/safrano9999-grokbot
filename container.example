@@ -11,7 +11,6 @@ GROKBOT_VOLUMES=${CONTAINER_NAME}-home:/home/bot
 TAILSCALE_VOLUMES=${CONTAINER_NAME}-tailscale:/var/lib/tailscale
 
 # Browserprofile: tmpfs für diese Sitzung, 1 für das dauerhafte Browser-Volume.
-#prompt-again: GROKBOT_FIREFOX_STORAGE GROKBOT_CHROMIUM_STORAGE
 #choices: 1 tmpfs
 #default-preset: tmpfs
 GROKBOT_FIREFOX_STORAGE=tmpfs

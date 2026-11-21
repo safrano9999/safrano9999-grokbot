@@ -19,9 +19,9 @@ GROKBOT_TIMEZONE=UTC
 GROKBOT_UTC_OFFSET=+1
 
 # Laufzeit als Container-root mit flüchtigem System für Paketinstallationen.
-#prompt-again: GROKBOT_ROOTMODE GROKBOT_MICROBIN_ENABLED GROKBOT_MICROBIN_PUBLISH_PORT GROKBOT_MICROBIN_STORAGE
 #choices: false true
 #default-preset: false
+#required: false oder true
 GROKBOT_ROOTMODE=false
 
 # Optionaler Textaustausch im selben Container.
@@ -41,7 +41,6 @@ GROKBOT_MICROBIN_PUBLISH_PORT=
 GROKBOT_MICROBIN_STORAGE=tmpfs
 
 # Anzeige des Grok-Desktops im lokalen Fenster (1 = an).
-#prompt-again: GROKBOT_LOCAL_WINDOW GROKBOT_NOVNC_ENABLED GROKBOT_NOVNC_PUBLISH_PORT
 #choices: 1 0
 #default-preset: 1
 GROKBOT_LOCAL_WINDOW=1

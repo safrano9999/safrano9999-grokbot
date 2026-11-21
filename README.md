@@ -88,7 +88,7 @@ Ein neues leeres Profil-Volume übernimmt einmalig den bisherigen Browserordner 
 
 ## Rootmode und Dateirechte
 
-`GROKBOT_ROOTMODE=false` ist die Vorgabe. Mit `true` laufen Grok und das Terminal als UID 0 im rootlosen Container. Die beschreibbare Systemschicht erlaubt Paketinstallationen per `dnf` und wird am Sitzungsende entfernt. Podman bildet in beiden Modi den aktiven Benutzer (UID 1000 bzw. 0) auf denselben Host-Benutzer ab. Dadurch bleiben auch regulär angelegte Dateien mit Modus 0600 auf einer schreibbaren Freigabe nach dem Wechsel bearbeitbar. Explizites Ändern von Eigentümer, ACL oder Modus gilt weiterhin. Ein `:ro`-Mount bleibt schreibgeschützt.
+Bei der ersten Abfrage übernimmt Enter `GROKBOT_ROOTMODE=false`. Weitere Aufrufe von `./config.sh` behalten die gespeicherte Auswahl. Zum Umstellen ändere `GROKBOT_ROOTMODE` in der lokalen `config.conf`. Mit `true` laufen Grok und das Terminal als UID 0 im rootlosen Container. Die beschreibbare Systemschicht erlaubt Paketinstallationen per `dnf` und wird am Sitzungsende entfernt. Podman bildet in beiden Modi den aktiven Benutzer (UID 1000 bzw. 0) auf denselben Host-Benutzer ab. Dadurch bleiben auch regulär angelegte Dateien mit Modus 0600 auf einer schreibbaren Freigabe nach dem Wechsel bearbeitbar. Explizites Ändern von Eigentümer, ACL oder Modus gilt weiterhin. Ein `:ro`-Mount bleibt schreibgeschützt.
 
 Rootmode schaltet die innere Chromium-Sandbox für Grok/Electron und Chromium ab, da beide als UID 0 starten. Die rootlose Podman-Isolation, der Netzwerkfilter und NoNewPrivs gelten weiterhin. Gemountete Profile und Freigaben überleben den Neustart.
 
