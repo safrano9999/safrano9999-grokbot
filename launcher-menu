@@ -54,7 +54,7 @@ def launch(button, argv):
     expand(False)
 
 
-grok = ["/usr/bin/grok-bot", *sys.argv[1:]]
+grok = ["/usr/local/bin/grok-bot-launch", *sys.argv[1:]]
 entries = [
     ("Grok Bot", "grok-bot.desktop", grok),
     ("Firefox", "org.mozilla.firefox.desktop", ["firefox", "--new-window", "about:blank"]),

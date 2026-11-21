@@ -52,6 +52,9 @@ RUN --mount=type=bind,target=/src \
     install -m 0644 /src/microbin-logo.png /src/microbin-LICENSE /src/env.example /src/config.conf_example /src/container.example "$scripts/" && \
     grep -Fq "readSetting('controlbar_pos') === 'right'" /usr/share/novnc/app/ui.js && \
     sed -i "s/readSetting('controlbar_pos') === 'right'/readSetting('controlbar_pos', 'right') === 'right'/" /usr/share/novnc/app/ui.js && \
+    install -m 0755 /src/grok-bot-launch /usr/local/bin/grok-bot-launch && \
+    sed -i 's|^Exec=grok-bot -- %U$|Exec=/usr/local/bin/grok-bot-launch -- %U|' /usr/share/applications/grok-bot.desktop && \
+    grep -Fxq 'Exec=/usr/local/bin/grok-bot-launch -- %U' /usr/share/applications/grok-bot.desktop && \
     ln -s "$scripts/bwrap" /usr/local/bin/bwrap && \
     ln -s "$scripts/with-browser" /usr/local/bin/with-browser && \
     desktop=$(rpm -ql firefox | sed -nE 's@^/usr/share/applications/((org\.mozilla\.)?firefox\.desktop)$@\1@p') && \

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -eu
+args=(--ozone-platform=wayland --disable-gpu)
+if (( EUID == 0 )); then
+    args+=(--no-sandbox)
+fi
+exec /usr/bin/grok-bot "${args[@]}" "$@"

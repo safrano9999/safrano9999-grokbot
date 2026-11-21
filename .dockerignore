@@ -17,3 +17,4 @@ config/*
 !novnc-server
 !microbin-logo.png
 !microbin-LICENSE
+!grok-bot-launch

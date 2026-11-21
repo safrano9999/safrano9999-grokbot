@@ -16,6 +16,7 @@ on:
       - desktop-session
       - novnc-server
       - launcher-menu
+      - grok-bot-launch
       - microbin-logo.png
       - microbin-LICENSE
       - env.example
@@ -95,6 +96,29 @@ jobs:
             ldd "/opt/Grok Bot/grok-bot" > /tmp/libs
             if grep "not found" /tmp/libs; then exit 1; fi
           '
+      - name: Check browser callbacks in both user modes
+        run: |
+          cat > "$RUNNER_TEMP/grok-callback" <<'STUB'
+          #!/bin/bash
+          printf '%s\n' "$@" > /tmp/received
+          STUB
+          chmod 755 "$RUNNER_TEMP/grok-callback"
+          for uid in 0 1000; do
+            docker run --rm --user "$uid:$uid" --network none --read-only --tmpfs /tmp:mode=1777 \
+              -v "$RUNNER_TEMP/grok-callback:/usr/bin/grok-bot:ro" --entrypoint bash "$IMAGE:$GITHUB_SHA" -ec '
+                export HOME=/tmp
+                for scheme in grokbot sand; do
+                  uri="$scheme://callback/test?one=a%20b&two=c"
+                  args=(--ozone-platform=wayland --disable-gpu)
+                  if (( EUID == 0 )); then args+=(--no-sandbox); fi
+                  printf "%s\n" "${args[@]}" -- "$uri" > /tmp/expected
+                  rm -f /tmp/received
+                  gio open "$uri"
+                  for i in {1..50}; do cmp -s /tmp/expected /tmp/received && break; sleep .1; done
+                  cmp /tmp/expected /tmp/received
+                done
+              '
+          done
       - name: Check the headless Wayland desktop and browser endpoint
         run: |
           # The desktop must survive the initial Grok process exiting.

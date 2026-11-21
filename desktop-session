@@ -46,7 +46,6 @@ if [[ ${GROKBOT_NOVNC_ENABLED:-0} == 1 ]]; then
     children+=("$!")
 fi
 
-grok_args=(--ozone-platform=wayland --disable-gpu)
 if (( EUID == 0 )); then
     # On first use Podman copies the image's bot-owned home into the named
     # volume. Adopt the directory and its stock shell files for the mapped UID.
@@ -55,8 +54,6 @@ if (( EUID == 0 )); then
             if [[ -e $path ]]; then chown -h --from=1000:1000 0:0 -- "$path"; fi
         done
     fi
-    # Electron and Chromium require this flag when their main process is root.
-    grok_args+=(--no-sandbox)
     export CHROMIUM_USER_FLAGS="--no-sandbox --ozone-platform=wayland"
 fi
 if [[ ${GROKBOT_MICROBIN_ENABLED:-false} == true ]]; then
@@ -67,7 +64,7 @@ if [[ ${GROKBOT_MICROBIN_ENABLED:-false} == true ]]; then
     ) &
     children+=("$!")
 fi
-"$scripts/launcher-menu" "${grok_args[@]}" "$@" &
+"$scripts/launcher-menu" "$@" &
 launcher_pid=$!
 children+=("$launcher_pid")
 status=0
