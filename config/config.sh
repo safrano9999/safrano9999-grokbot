@@ -2243,9 +2243,7 @@ configure_from_example() {
                         choice_label=${field_choice_values[$field_choice_index]}
                         case "$key:$choice_label" in
                             GROKBOT_FIREFOX_STORAGE:1|GROKBOT_CHROMIUM_STORAGE:1)
-                                choice_label="Profil dauerhaft speichern (eigenes Volume)" ;;
-                            GROKBOT_FIREFOX_STORAGE:tmpfs|GROKBOT_CHROMIUM_STORAGE:tmpfs)
-                                choice_label="Profil nur für diese Sitzung speichern (tmpfs)" ;;
+                                choice_label=Volume ;;
                         esac
                         printf '      (%d) %s\n' "$((field_choice_index + 1))" "$choice_label"
                     fi
