@@ -1299,7 +1299,7 @@ configure_from_example() {
     local field_choices="" field_when="" field_when_not="" field_default_rules="" field_telegram_token=""
     local field_podman_host_internal=false podman_host_internal_ip=""
     local telegram_token_key="" telegram_existing=""
-    local generator_label choice
+    local generator_label choice choice_label
     local field_choice_count=0 field_choice_index=0 field_choice_total=0
     local field_choice_default="" field_choice_numbers=""
     local field_choice_freeform=false field_choice_selected_freeform=false
@@ -2240,9 +2240,14 @@ configure_from_example() {
                 }
                 for ((field_choice_index = 0; field_choice_index < field_choice_count; field_choice_index++)); do
                     if [ -t 0 ]; then
-                        printf '      (%d) %s\n' \
-                            "$((field_choice_index + 1))" \
-                            "${field_choice_values[$field_choice_index]}"
+                        choice_label=${field_choice_values[$field_choice_index]}
+                        case "$key:$choice_label" in
+                            GROKBOT_FIREFOX_STORAGE:1|GROKBOT_CHROMIUM_STORAGE:1)
+                                choice_label="Profil dauerhaft speichern (eigenes Volume)" ;;
+                            GROKBOT_FIREFOX_STORAGE:tmpfs|GROKBOT_CHROMIUM_STORAGE:tmpfs)
+                                choice_label="Profil nur für diese Sitzung speichern (tmpfs)" ;;
+                        esac
+                        printf '      (%d) %s\n' "$((field_choice_index + 1))" "$choice_label"
                     fi
                     if [ "$default" = "${field_choice_values[$field_choice_index]}" ]; then
                         field_choice_default="$((field_choice_index + 1))"
