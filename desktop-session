@@ -62,14 +62,12 @@ if [[ ${GROKBOT_MICROBIN_ENABLED:-false} == true ]]; then
     ) &
     children+=("$!")
 fi
-"$scripts/launcher-menu" &
-children+=("$!")
-/usr/bin/grok-bot "${grok_args[@]}" "$@" &
-grok_pid=$!
-children+=("$grok_pid")
+"$scripts/launcher-menu" "${grok_args[@]}" "$@" &
+launcher_pid=$!
+children+=("$launcher_pid")
 status=0
 wait -n -p finished "${children[@]}" || status=$?
-if [[ $finished != "$grok_pid" ]]; then
+if [[ $finished != "$launcher_pid" ]]; then
     echo "Ein Hilfsprozess der Grok-Sitzung wurde beendet (Status $status)." >&2
     exit 1
 fi

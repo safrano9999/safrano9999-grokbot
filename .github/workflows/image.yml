@@ -15,6 +15,8 @@ on:
       - desktop-session
       - novnc-server
       - launcher-menu
+      - microbin-logo.png
+      - microbin-LICENSE
       - env.example
       - config.conf_example
       - container.example
@@ -93,8 +95,8 @@ jobs:
           '
       - name: Check the headless Wayland desktop and browser endpoint
         run: |
-          # Keep the session open during the probe without logging in to Grok.
-          printf '#!/bin/sh\nexec sleep 90\n' > "$RUNNER_TEMP/grok-stub"
+          # The desktop must survive the initial Grok process exiting.
+          printf '#!/bin/sh\ntouch /tmp/grok-exited\n' > "$RUNNER_TEMP/grok-stub"
           chmod 755 "$RUNNER_TEMP/grok-stub"
           docker run -d --name novnc-test --network none --read-only --cap-drop ALL \
             --tmpfs /tmp:mode=1777 --tmpfs /run/bot:uid=1000,gid=1000,mode=0700 \
@@ -105,6 +107,9 @@ jobs:
             url=http://127.0.0.1:6080
             curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$url/" -o /tmp/index
             grep -q noVNC /tmp/index
+            for i in {1..30}; do test ! -e /tmp/grok-exited || break; sleep 0.2; done
+            test -e /tmp/grok-exited
+            test -r /usr/local/share/safrano9999-grokbot/microbin-logo.png
             test -S /run/bot/desktop.*/vnc.sock
             upgrade=(-H "Connection: Upgrade" -H "Upgrade: websocket"
                      -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" -H "Sec-WebSocket-Version: 13")

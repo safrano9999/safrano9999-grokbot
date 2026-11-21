@@ -14,3 +14,5 @@ config/*
 !desktop-session
 !launcher-menu
 !novnc-server
+!microbin-logo.png
+!microbin-LICENSE

@@ -44,7 +44,7 @@ SHARED_FOLDER_02=~/Dokumente:/share/dokumente:ro
 
 Der Login für die private Registry braucht Leserechte auf das Paket. Das Grok-Login erfolgt separat im Container. Der Starter öffnet einen eigenen Wayland-Desktop in einem Fenster. Die Anwendung erhält den Socket dieses Desktops. KWin kann das Fenster auch auf einer über X11 erreichbaren Sitzung anzeigen.
 
-Die Lasche am linken Rand des Bot-Fensters öffnet ein Menü mit Icons für Firefox, Chromium und das Terminal `foot`. Der Name erscheint beim Überfahren mit der Maus. Ein Klick startet das Programm und klappt das Menü ein. Das Terminal startet in `/work`, dort kannst du z. B. `herdr` aufrufen.
+Die Lasche am linken Rand des Bot-Fensters öffnet ein Menü mit Icons für Grok Bot, Firefox, Chromium und das Terminal `foot`. Der Name erscheint beim Überfahren mit der Maus. Ein Klick startet das Programm und klappt das Menü ein. Das Terminal startet in `/work`, dort kannst du z. B. `herdr` aufrufen.
 
 Für einen Bild-Upload kopiere die Datei auf dem Host in einen freigegebenen Ordner. Bei der Vorgabe `~/grokbot-share:/share:rw` öffnest du im Firefox-Dateidialog mit `Strg+L` den Pfad `/share/` und wählst das Bild aus.
 
@@ -62,9 +62,22 @@ Der Starter bindet standardmäßig den gesamten vorhandenen Ordner `~/.grokbot` 
 
 Bei aktiviertem noVNC fragt `./config.sh` nach `GROKBOT_NOVNC_PUBLISH_PORT`. Leer bleibt der Dienst auf dem Loopback des Containers unter Port 6080. Für den Host-Browser gib z. B. `16080` ein und öffne `http://127.0.0.1:16080/`. Klicke auf **Verbinden**. MicroBin und noVNC benötigen bei gleichzeitiger Veröffentlichung unterschiedliche Host-Ports. Beide Anzeigemodi auszuschalten beendet den Starter mit einer Fehlermeldung.
 
-Bei noVNC verwaltet labwc den Grok-Desktop im Container. wayvnc erfasst seinen Bildschirminhalt und empfängt Eingaben über einen privaten Unix-Socket. Links öffnet die Grok-Lasche Firefox, Chromium und foot. Rechts sitzt im Browser die verschiebbare noVNC-Steuerung. Das Schließen des Browser-Tabs trennt die Verbindung. Die Sitzung endet mit Grok oder mit Strg+C im Starter.
+Bei noVNC verwaltet labwc den Grok-Desktop im Container. wayvnc erfasst seinen Bildschirminhalt und empfängt Eingaben über einen privaten Unix-Socket. Links öffnet die Grok-Lasche Grok Bot, Firefox, Chromium und foot. Rechts sitzt im Browser die verschiebbare noVNC-Steuerung. Das Schließen des Browser-Tabs trennt die Verbindung. Beim Beenden von Grok Bot bleibt der Desktop offen. Über das Grok-Icon startet die App erneut. Das Schließen des äußeren lokalen Fensters oder Strg+C im Starter beendet die Sitzung.
 
 Der lokale noVNC-Port erlaubt die Bedienung ohne Passwort. Für einen Reverse Proxy mit externer Domain gehört eine Zugangskontrolle vor den Dienst. Das Backend erwartet den Host-Header des Loopback-Upstreams und beim Zugriff über einen Proxy die ursprüngliche Domain in `X-Forwarded-Host`. Bei Caddy setzt `header_up Host {upstream_hostport}` im `reverse_proxy`-Block den Upstream-Host.
+
+## Browserprofile
+
+Beide Browser verwenden `/home/bot`. Firefox legt neue Profile unter `~/.config/mozilla/firefox/` an und verwendet ein bestehendes `~/.mozilla/firefox/` weiter. Den konkreten Profilordner zeigt `about:profiles`. Chromium verwendet `~/.config/chromium/`, üblicherweise mit dem Unterordner `Default`. Unter `chrome://version` steht der aktive Profilpfad.
+
+Standardmäßig speichert das Bot-Home-Volume beide Profile. Für separate Volumes gib in `./config.sh` bei einem oder beiden Feldern einen Volume-Namen an, zum Beispiel:
+
+```ini
+GROKBOT_FIREFOX_VOLUME=${CONTAINER_NAME}-firefox
+GROKBOT_CHROMIUM_VOLUME=${CONTAINER_NAME}-chromium
+```
+
+Beende die bisherige Sitzung vor dem Wechsel. Der Starter kopiert den bisherigen Browserordner einmal in ein leeres Ziel-Volume. Bei einem bereits befüllten Volume verwendet er dessen Daten. Leere Felder bedeuten beim nächsten Start wieder das Profil im Bot-Home. Änderungen aus einem separaten Volume bleiben dort.
 
 ## Rootmode und Dateirechte
 
@@ -74,7 +87,7 @@ Rootmode schaltet die innere Chromium-Sandbox für Grok/Electron und Chromium ab
 
 ## MicroBin
 
-`./config.sh` fragt nach `GROKBOT_MICROBIN_ENABLED` (Vorgabe `false`). Bei `true` läuft MicroBin 2.1.0 während der Grok-Sitzung im selben Container unter `http://127.0.0.1:8080`. Die Paste-Liste ist unter `/pastalist` erreichbar. Für einen veränderbaren Paste wähle beim Anlegen die Bearbeitungsoption.
+`./config.sh` fragt nach `GROKBOT_MICROBIN_ENABLED` (Vorgabe `false`). Bei `true` läuft MicroBin 2.1.0 während der Grok-Sitzung im selben Container unter `http://127.0.0.1:8080`. Bei aktiviertem MicroBin öffnet dessen Icon die Startseite im eingestellten Standardbrowser. Die Grafik stammt aus [MicroBin 2.1.0](https://github.com/szabodanika/microbin/blob/v2.1.0/templates/assets/logo-square.png). Die Paste-Liste ist unter `/pastalist` erreichbar. Für einen veränderbaren Paste wähle beim Anlegen die Bearbeitungsoption.
 
 - `GROKBOT_MICROBIN_PUBLISH_PORT` hat keinen Vorgabewert. Nur eine explizite Portnummer richtet am Host eine TCP-Freigabe auf `127.0.0.1` ein. Bei `18080` verwende im Host-Browser `http://127.0.0.1:18080/pastalist`. Im Grok-Browser bleibt es bei Port 8080. Ein bereits belegter Host-Port muss vor dem Start freigegeben oder geändert werden.
 - `GROKBOT_MICROBIN_STORAGE=tmpfs` (auch bei leerem Feld) speichert Pastes und Anhänge unter `/tmp/microbin` auf einem eigenen tmpfs. Nach dem Containerstopp ist es leer.

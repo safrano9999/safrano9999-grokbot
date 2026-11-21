@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 """Mouse-operated launcher on the nested Wayland compositor."""
+import os
+from pathlib import Path
 import sys
 
 import gi
@@ -52,13 +54,22 @@ def launch(button, argv):
     expand(False)
 
 
-for label, desktop, argv in (
+grok = ["/usr/bin/grok-bot", *sys.argv[1:]]
+entries = [
+    ("Grok Bot", "grok-bot.desktop", grok),
     ("Firefox", "org.mozilla.firefox.desktop", ["firefox", "--new-window", "about:blank"]),
     ("Chromium", "chromium-browser.desktop", ["chromium-browser", "--ozone-platform=wayland", "--new-window", "about:blank"]),
     ("Terminal", "foot.desktop", ["foot", "--working-directory=/work", "/bin/bash"]),
-):
-    app = Gio.DesktopAppInfo.new(desktop)
-    icon = app.get_icon() if app else None
+]
+if os.environ.get("GROKBOT_MICROBIN_ENABLED") == "true":
+    entries.append(("MicroBin", None, ["gio", "open", "http://127.0.0.1:8080/"]))
+
+for label, desktop, argv in entries:
+    if desktop:
+        app = Gio.DesktopAppInfo.new(desktop)
+        icon = app.get_icon() if app else None
+    else:
+        icon = Gio.FileIcon.new(Gio.File.new_for_path(str(Path(__file__).with_name("microbin-logo.png"))))
     image = Gtk.Image.new_from_gicon(icon or Gio.ThemedIcon.new("application-x-executable"),
                                      Gtk.IconSize.LARGE_TOOLBAR)
     button = Gtk.Button()
@@ -73,4 +84,5 @@ window.connect("destroy", Gtk.main_quit)
 row.show_all()
 expand(False)
 window.show()
+launch(None, grok)
 Gtk.main()

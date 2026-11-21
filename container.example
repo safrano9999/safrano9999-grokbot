@@ -10,6 +10,11 @@ GROKBOT_VOLUMES=${CONTAINER_NAME}-home:/home/bot
 #default-preset: ${CONTAINER_NAME}-tailscale:/var/lib/tailscale
 TAILSCALE_VOLUMES=${CONTAINER_NAME}-tailscale:/var/lib/tailscale
 
+# Optionale Namen eigener Profil-Volumes. Leer verwendet weiter das Bot-Home.
+#prompt-again: GROKBOT_FIREFOX_VOLUME GROKBOT_CHROMIUM_VOLUME
+GROKBOT_FIREFOX_VOLUME=
+GROKBOT_CHROMIUM_VOLUME=
+
 #repeat-group: ADDITIONAL_LINE suffix02 ADDITIONAL_LINE
 #repeat-freeform: ADDITIONAL_LINE
 ADDITIONAL_LINE=

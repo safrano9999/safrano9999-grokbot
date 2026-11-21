@@ -117,6 +117,23 @@ case "$microbin" in
         esac ;;
     *) fail "GROKBOT_MICROBIN_ENABLED erwartet false oder true." ;;
 esac
+# Profile volumes have a fixed mount target selected by the launcher.
+profile_names=()
+profile_browsers=()
+profile_mounts=()
+for browser_name in firefox chromium; do
+    key="GROKBOT_${browser_name^^}_VOLUME"
+    volume=$(read_setting "$settings" "$key")
+    case "$volume" in ""|blank|null) continue ;; esac
+    volume=${volume//'${CONTAINER_NAME}'/$name}
+    [[ $volume =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] ||
+        fail "$key erwartet nur den Namen eines Podman-Volumes."
+    for other in "${home_volume%%:*}" "${ts_volume%%:*}" grok-bot-microbin "${profile_names[@]}"; do
+        [[ $volume != "$other" ]] || fail "$key braucht ein eigenes Volume."
+    done
+    profile_names+=("$volume")
+    profile_browsers+=("$browser_name")
+done
 shared_targets=()
 shared_args=()
 add_shared_folder() {
@@ -292,6 +309,38 @@ if [[ $local_window == 1 ]]; then
     [[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
     display_mounts=(-v "$state/wayland-bot:/run/bot/wayland-0:ro")
 fi
+if (( ${#profile_names[@]} )); then
+    if podman container exists "$name"; then fail "Vor dem Profilwechsel bitte die laufende Grok-Sitzung schließen."; fi
+    for i in "${!profile_names[@]}"; do
+        volume=${profile_names[i]}
+        # Read the old home inside an isolated helper. Atomically publish a
+        # complete first copy. An existing populated volume takes precedence.
+        mount_spec=$(podman run --rm --network none --http-proxy=false --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --userns="keep-id:uid=$app_uid,gid=$app_uid" --user="$app_uid:$app_uid" \
+            -v "${home_volume%%:*}:/home/bot:ro" -v "$volume:/profile:nocopy" \
+            --entrypoint /usr/bin/flock "$image" /profile /bin/bash -ec '
+                case "$1" in
+                    firefox)
+                        target=/home/bot/.config/mozilla/firefox
+                        if [[ -d /home/bot/.mozilla/firefox ]]; then target=/home/bot/.mozilla/firefox; fi ;;
+                    chromium) target=/home/bot/.config/chromium ;;
+                esac
+                cd /profile
+                subpath=
+                if [[ -d .grokbot-profile ]]; then
+                    subpath=,volume-subpath=.grokbot-profile
+                elif [[ -z $(find . -mindepth 1 -maxdepth 1 ! -name .grokbot-copy -printf x -quit) ]]; then
+                    if [[ -d .grokbot-copy ]]; then find .grokbot-copy -depth -delete; fi
+                    mkdir -m 700 .grokbot-copy
+                    if [[ -d $target ]]; then cp -a --no-preserve=ownership -- "$target/." .grokbot-copy/; fi
+                    mv -T .grokbot-copy .grokbot-profile
+                    subpath=,volume-subpath=.grokbot-profile
+                fi
+                printf "type=volume,source=%s,target=%s%s" "$2" "$target" "$subpath"
+            ' bash "${profile_browsers[i]}" "$volume") || fail "Profil-Volume $volume konnte nicht vorbereitet werden."
+        profile_mounts+=(--mount "$mount_spec")
+    done
+fi
 # Chromium uses chroot inside its own namespace to sandbox renderer processes.
 podman run --rm --cidfile "$state/app.cid" --name "$name" --hostname "${name:0:63}" \
     --userns="keep-id:uid=$app_uid,gid=$app_uid" --user="$app_uid:$app_uid" --network="container:$network" \
@@ -299,6 +348,6 @@ podman run --rm --cidfile "$state/app.cid" --name "$name" --hostname "${name:0:6
     --tz="$timezone" --env "GROKBOT_DEFAULT_BROWSER=$browser" \
     --shm-size=0 "${extra_args[@]}" "${microbin_args[@]}" "${shared_args[@]}" -v "$state/bot-runtime:/run/bot:rw" \
     "${display_mounts[@]}" --env "GROKBOT_LOCAL_WINDOW=$local_window" --env "GROKBOT_NOVNC_ENABLED=$novnc" \
-    -v "$home_volume" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &
+    -v "$home_volume" "${profile_mounts[@]}" -v "$work:/work:rw,nosuid,nodev,rprivate" "$image" &
 app_client=$!
 wait "$app_client"
