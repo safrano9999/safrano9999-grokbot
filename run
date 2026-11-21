@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 fail() { echo "$*" >&2; exit 1; }
-[[ $# -le 1 ]] || fail "Aufruf: $0 [Arbeitsordner]"
+[[ $# -le 1 ]] || fail "Usage: $0 [work-directory]"
 directory=$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")
 # Values are data, including paths with spaces. Never source operator config.
 read_setting() {
@@ -16,7 +16,7 @@ if [[ $work == '~/'* ]]; then work="$HOME/${work:2}"; fi
 browser=$(read_setting "$directory/config.conf" GROKBOT_DEFAULT_BROWSER)
 case "$browser" in
     ""|firefox|chromium) ;;
-    *) fail "GROKBOT_DEFAULT_BROWSER muss firefox oder chromium sein." ;;
+    *) fail "GROKBOT_DEFAULT_BROWSER must be firefox or chromium." ;;
 esac
 timezone_mode=$(read_setting "$directory/config.conf" GROKBOT_TIMEZONE)
 case "${timezone_mode:-UTC}" in
@@ -29,38 +29,38 @@ case "${timezone_mode:-UTC}" in
             0|+0|-0) timezone=UTC ;;
             -[1-9]|-1[0-2]) timezone="Etc/GMT+${offset#-}" ;;
             [1-9]|1[0-4]|+[1-9]|+1[0-4]) timezone="Etc/GMT-${offset#+}" ;;
-            *) fail "GROKBOT_UTC_OFFSET erwartet ganze Stunden von -12 bis +14 (z. B. +3)." ;;
+            *) fail "GROKBOT_UTC_OFFSET must be a whole number of hours from -12 to +14 (for example, +3)." ;;
         esac ;;
-    *) fail "GROKBOT_TIMEZONE erwartet UTC, CE(S)T oder UTC+X." ;;
+    *) fail "GROKBOT_TIMEZONE must be UTC, CE(S)T or UTC+X." ;;
 esac
 tailscale_mode=$(read_setting "$directory/.env" GROKBOT_TAILSCALE)
 tailscale_mode=${tailscale_mode:-0}
-[[ $tailscale_mode == 0 || $tailscale_mode == 1 ]] || fail "GROKBOT_TAILSCALE muss 0 oder 1 sein."
-[[ -n $work && -d $work ]] || fail "Arbeitsordner mit ./config.sh konfigurieren oder als Argument angeben."
-[[ $EUID != 0 ]] || fail "Bitte als Desktop-Benutzer starten."
+[[ $tailscale_mode == 0 || $tailscale_mode == 1 ]] || fail "GROKBOT_TAILSCALE must be 0 or 1."
+[[ -n $work && -d $work ]] || fail "Set an existing work directory with ./config.sh or pass its path as an argument."
+[[ $EUID != 0 ]] || fail "Run the launcher as your regular desktop user."
 work=$(realpath -e -- "$work")
 launcher=$(realpath -e -- "${BASH_SOURCE[0]}")
-case "$HOME/" in "$work/"*) fail "Bitte ein eigenes Arbeitsverzeichnis auswählen.";; esac
-case "$launcher" in "$work/"*) fail "Den Starter außerhalb des Bot-Arbeitsordners aufbewahren.";; esac
-[[ $work != / && $work != *:* ]] || fail "Ungeeigneter Bind-Mount-Pfad."
+case "$HOME/" in "$work/"*) fail "Choose a dedicated work directory.";; esac
+case "$launcher" in "$work/"*) fail "Keep the launcher outside the bot's work directory.";; esac
+[[ $work != / && $work != *:* ]] || fail "Invalid bind mount path."
 settings="$directory/container.conf"
 [[ -f $settings ]] || settings="$directory/container.example"
 name=$(read_setting "$settings" CONTAINER_NAME)
 image=$(read_setting "$settings" IMAGE)
-[[ $name =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && -n $image && $image != -* ]] || fail "IMAGE oder CONTAINER_NAME fehlt."
+[[ $name =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && -n $image && $image != -* ]] || fail "Set a valid IMAGE and CONTAINER_NAME."
 named_mount() {
     local spec volume target
     spec=$(read_setting "$settings" "$1")
     spec=${spec//'${CONTAINER_NAME}'/$name}
     volume=${spec%%:*}
     target=${spec#*:}
-    [[ $volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || fail "$1 erwartet ein Named Volume."
-    case "$target" in "$2"|"$2:z"|"$2:Z") ;; *) fail "$1 erwartet das Ziel $2." ;; esac
+    [[ $volume =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || fail "$1 requires a named volume."
+    case "$target" in "$2"|"$2:z"|"$2:Z") ;; *) fail "$1 must mount at $2." ;; esac
     printf '%s' "$spec"
 }
 home_volume=$(named_mount GROKBOT_VOLUMES /home/bot)
 ts_volume=$(named_mount TAILSCALE_VOLUMES /var/lib/tailscale)
-[[ ${home_volume%%:*} != "${ts_volume%%:*}" ]] || fail "Bot und Tailscale brauchen getrennte Volumes."
+[[ ${home_volume%%:*} != "${ts_volume%%:*}" ]] || fail "The bot and Tailscale require separate volumes."
 # Map the caller to the active UID in BOTH modes so private files on bind
 # mounts keep the same host owner across restarts. Never chown host shares.
 rootmode=$(read_setting "$directory/config.conf" GROKBOT_ROOTMODE)
@@ -72,7 +72,7 @@ case "${rootmode:-false}" in
         for capability in CHOWN DAC_OVERRIDE FOWNER FSETID SETUID SETGID SETFCAP SETPCAP SYS_CHROOT; do
             app_security+=("--cap-add=$capability")
         done ;;
-    *) fail "GROKBOT_ROOTMODE erwartet false oder true." ;;
+    *) fail "GROKBOT_ROOTMODE must be false or true." ;;
 esac
 microbin=$(read_setting "$directory/config.conf" GROKBOT_MICROBIN_ENABLED)
 microbin=${microbin:-false}
@@ -81,9 +81,9 @@ local_window=$(read_setting "$directory/config.conf" GROKBOT_LOCAL_WINDOW)
 local_window=${local_window:-1}
 novnc=$(read_setting "$directory/config.conf" GROKBOT_NOVNC_ENABLED)
 novnc=${novnc:-0}
-[[ $local_window == 0 || $local_window == 1 ]] || fail "GROKBOT_LOCAL_WINDOW erwartet 0 oder 1."
-[[ $novnc == 0 || $novnc == 1 ]] || fail "GROKBOT_NOVNC_ENABLED erwartet 0 oder 1."
-[[ $local_window == 1 || $novnc == 1 ]] || fail "Lokales Fenster oder noVNC aktivieren."
+[[ $local_window == 0 || $local_window == 1 ]] || fail "GROKBOT_LOCAL_WINDOW must be 0 or 1."
+[[ $novnc == 0 || $novnc == 1 ]] || fail "GROKBOT_NOVNC_ENABLED must be 0 or 1."
+[[ $local_window == 1 || $novnc == 1 ]] || fail "Enable the local window or noVNC."
 
 tcp_forward="-t,none"
 declare -A host_ports=()
@@ -92,9 +92,9 @@ publish_loopback() {
     port=$(read_setting "$directory/config.conf" "$key")
     case "$port" in ""|blank|null) return ;; esac
     [[ $port =~ ^[0-9]{1,5}$ ]] && (( 10#$port > 0 && 10#$port <= 65535 )) ||
-        fail "$key erwartet einen Port von 1 bis 65535 oder ein leeres Feld."
+        fail "Set $key to a port between 1 and 65535 or leave it empty."
     port=$((10#$port))
-    [[ -z ${host_ports[$port]:-} ]] || fail "$key und ${host_ports[$port]} verwenden denselben Host-Port $port."
+    [[ -z ${host_ports[$port]:-} ]] || fail "$key and ${host_ports[$port]} both use host port $port."
     host_ports[$port]=$key
     if [[ $tcp_forward == "-t,none" ]]; then tcp_forward="--host-lo-to-ns-lo"; fi
     tcp_forward+=",-t,127.0.0.1/$port:$target"
@@ -111,11 +111,11 @@ case "$microbin" in
                     --env MICROBIN_DATA_DIR=/tmp/microbin) ;;
             volume)
                 [[ ${home_volume%%:*} != grok-bot-microbin && ${ts_volume%%:*} != grok-bot-microbin ]] ||
-                    fail "MicroBin braucht ein eigenes Named Volume."
+                    fail "MicroBin requires its own named volume."
                 microbin_args+=(-v grok-bot-microbin:/microbin:rw,U,nocopy --env MICROBIN_DATA_DIR=/microbin) ;;
-            *) fail "GROKBOT_MICROBIN_STORAGE erwartet tmpfs oder volume." ;;
+            *) fail "GROKBOT_MICROBIN_STORAGE must be tmpfs or volume." ;;
         esac ;;
-    *) fail "GROKBOT_MICROBIN_ENABLED erwartet false oder true." ;;
+    *) fail "GROKBOT_MICROBIN_ENABLED must be false or true." ;;
 esac
 # Profile volumes have a fixed mount target selected by the launcher.
 declare -A profile_names=()
@@ -130,12 +130,12 @@ for browser_name in firefox chromium; do
         ""|blank|null) [[ -n $volume ]] || continue ;;
         tmpfs) continue ;;
         1) volume=${volume:-$name-$browser_name} ;;
-        *) fail "$key erwartet tmpfs oder 1." ;;
+        *) fail "$key must be tmpfs or 1." ;;
     esac
     volume=${volume//'${CONTAINER_NAME}'/$name}
-    [[ $volume =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || fail "Ungültiger Profil-Volumename für $browser_name."
+    [[ $volume =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || fail "Invalid profile volume name for $browser_name."
     for other in "${home_volume%%:*}" "${ts_volume%%:*}" grok-bot-microbin "${profile_names[@]}"; do
-        [[ $volume != "$other" ]] || fail "$key braucht ein eigenes Volume."
+        [[ $volume != "$other" ]] || fail "$key requires its own volume."
     done
     profile_names[$browser_name]=$volume
 done
@@ -144,22 +144,22 @@ shared_args=()
 add_shared_folder() {
     local key=$1 spec=$2 source target mode previous
     case "$spec" in ""|blank|null) return ;; esac
-    [[ $spec =~ ^([^:]+)(:([^:]+)(:(ro|rw))?)?$ ]] || fail "$key erwartet Hostpfad[:/share/Ziel[:ro|rw]]."
+    [[ $spec =~ ^([^:]+)(:([^:]+)(:(ro|rw))?)?$ ]] || fail "$key requires host-path[:/share/target[:ro|rw]]."
     source=${BASH_REMATCH[1]}
     target=${BASH_REMATCH[3]}
     mode=${BASH_REMATCH[5]:-rw}
     if [[ $source == '~/'* ]]; then source="$HOME/${source:2}"; fi
-    [[ $source == /* && -d $source ]] || fail "$key erwartet einen vorhandenen absoluten Host-Ordner oder ~/Ordner."
+    [[ $source == /* && -d $source ]] || fail "$key requires an existing host directory given as an absolute path or ~/directory."
     source=$(realpath -e -- "$source")
-    case "$source" in /|*:*) fail "$key enthält einen ungeeigneten Hostpfad." ;; esac
-    case "$HOME/" in "$source/"*) fail "$key darf nicht das gesamte Home freigeben." ;; esac
-    case "$launcher" in "$source/"*) fail "$key darf den Starter nicht freigeben." ;; esac
+    case "$source" in /|*:*) fail "$key contains an invalid host path." ;; esac
+    case "$HOME/" in "$source/"*) fail "$key cannot share the entire home directory." ;; esac
+    case "$launcher" in "$source/"*) fail "$key cannot share the launcher." ;; esac
     target=${target:-/share/${source##*/}}
-    case "$target/" in */../*|*/./*|*//*) fail "$key enthält einen ungültigen Zielpfad." ;; esac
-    [[ $target == /share || $target == /share/* ]] || fail "$key erwartet ein Ziel unter /share."
+    case "$target/" in */../*|*/./*|*//*) fail "$key contains an invalid mount target." ;; esac
+    [[ $target == /share || $target == /share/* ]] || fail "$key must mount at or below /share."
     for previous in "${shared_targets[@]}"; do
         if [[ $target == "$previous" || $target == "$previous/"* || $previous == "$target/"* ]]; then
-            fail "$key überlappt mit dem Freigabeziel $previous."
+            fail "$key overlaps with the share mounted at $previous."
         fi
     done
     shared_targets+=("$target")
@@ -183,7 +183,7 @@ while IFS='=' read -r key entry || [[ -n $key ]]; do
         Pull) flag=--pull ;;
         Ulimit) flag=--ulimit ;;
         Environment)
-            [[ $value =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || fail "Environment erwartet NAME=WERT."
+            [[ $value =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || fail "Environment requires NAME=VALUE."
             flag=--env ;;
         Annotation) flag=--annotation ;;
         HostName) flag=--hostname ;;
@@ -191,7 +191,7 @@ while IFS='=' read -r key entry || [[ -n $key ]]; do
         StopTimeout) flag=--stop-timeout ;;
         LogDriver) flag=--log-driver ;;
         LogOpt) flag=--log-opt ;;
-        *) fail "ADDITIONAL_LINE wird vom isolierten Starter nicht unterstützt: $entry" ;;
+        *) fail "The isolated launcher does not support this ADDITIONAL_LINE entry: $entry" ;;
     esac
     extra_args+=("$flag=$value")
 done <"$settings"
@@ -199,7 +199,7 @@ runtime=${XDG_RUNTIME_DIR:?}
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
 # Bind pasta to the physical internet uplink, even when Tailscale installs routes.
 uplink=$(ip -j -4 route show default | python3 -c 'import json,sys; print(min(json.load(sys.stdin), key=lambda x: x.get("metric", 0))["dev"])')
-[[ -e /sys/class/net/$uplink/device ]] || fail "Keine physische Internet-Schnittstelle als Standardroute gefunden."
+[[ -e /sys/class/net/$uplink/device ]] || fail "The default route does not use a physical network interface."
 state=$(mktemp -d "$runtime/grokbot.XXXXXXXX")
 mkdir -m 700 "$state/bot-runtime"
 network=
@@ -275,7 +275,7 @@ if [[ $tailscale_mode == 1 ]]; then
         [[ -n $status && $status != NoState && $status != Starting ]] && break
         sleep .25
     done
-    [[ -n $status ]] || fail "Tailscale-Daemon ist nicht bereit."
+    [[ -n $status ]] || fail "The Tailscale daemon is not ready."
     if [[ $status == NeedsLogin || $status == Stopped ]]; then
         auth_key=$(read_setting "$directory/.env" TS_AUTHKEY)
         if [[ -n $auth_key && $auth_key != 'insert later' ]]; then
@@ -283,7 +283,7 @@ if [[ $tailscale_mode == 1 ]]; then
                 --auth-key=file:/dev/stdin --hostname="$name" --accept-routes=false --accept-dns=false --shields-up --timeout=45s
             unset auth_key
         else
-            printf 'Tailscale-Anmeldung ausstehend. Siehe README oder TS_AUTHKEY in .env.\n' >&2
+            printf 'Tailscale login is pending. See the README or set TS_AUTHKEY in .env.\n' >&2
         fi
     fi
 fi
@@ -297,7 +297,7 @@ if [[ $local_window == 1 ]]; then
         display_args=(--wayland-display "$parent_socket")
         platform=wayland
     else
-        [[ -n ${DISPLAY:-} ]] || fail "Kein Desktop-Display gefunden."
+        [[ -n ${DISPLAY:-} ]] || fail "No desktop display found."
         display_args=(--x11-display "$DISPLAY")
         platform=xcb
     fi
@@ -311,10 +311,10 @@ if [[ $local_window == 1 ]]; then
         kill -0 "$compositor" 2>/dev/null || break
         sleep .1
     done
-    [[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "Wayland-Start fehlgeschlagen."; }
+    [[ -S $state/wayland-bot ]] || { cat "$state/kwin.log" >&2; fail "The Wayland compositor failed to start."; }
     display_mounts=(-v "$state/wayland-bot:/run/bot/wayland-0:ro")
 fi
-if podman container exists "$name"; then fail "Bitte die laufende Grok-Sitzung zuerst schließen."; fi
+if podman container exists "$name"; then fail "Close the running Grok session first."; fi
 for browser_name in firefox chromium; do
     volume=${profile_names[$browser_name]:-}
     cache=/home/bot/.cache/$browser_name
@@ -356,7 +356,7 @@ for browser_name in firefox chromium; do
                 subpath=,volume-subpath=.grokbot-profile
             fi
             printf "type=volume,source=%s,target=%s%s" "$2" "$target" "$subpath"
-        ' bash "$browser_name" "$volume" "$cache") || fail "Profil für $browser_name konnte nicht vorbereitet werden."
+        ' bash "$browser_name" "$volume" "$cache") || fail "Could not prepare the $browser_name profile."
     profile_mounts+=(--mount "$mount_spec")
     if [[ -z $volume ]]; then
         profile_mounts+=(--mount "type=tmpfs,target=$cache,tmpfs-mode=0700,U,notmpcopyup")

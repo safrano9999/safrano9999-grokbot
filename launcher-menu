@@ -33,7 +33,7 @@ window.add(row)
 apps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 row.pack_start(apps, False, False, 0)
 tab = Gtk.Button()
-tab.get_accessible().set_name("Programmmenü")
+tab.get_accessible().set_name("Applications menu")
 tab.set_valign(Gtk.Align.CENTER)
 row.pack_end(tab, False, False, 0)
 

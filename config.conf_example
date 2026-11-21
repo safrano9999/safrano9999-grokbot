@@ -1,56 +1,56 @@
-# Host-Arbeitsordner, im Grok-Bot-Container schreibbar unter /work.
+# Host work directory, mounted read-write at /work in the Grok Bot container.
 #default-preset: ~/.grokbot
-#required: vorhandener Arbeitsordner
+#required: existing work directory
 GROKBOT_WORKDIR=~/.grokbot
 
-# Standardbrowser für Weblinks und HTML-Dateien im Bot-Profil.
+# Default browser for web links and HTML files in the bot profile.
 #choices: firefox chromium
 #default-preset: firefox
 GROKBOT_DEFAULT_BROWSER=firefox
 
-# Zeitzone des Bot-Desktops. CE(S)T folgt der Zeitumstellung in Wien.
+# Bot desktop time zone. CE(S)T follows daylight saving time in Vienna.
 #choices: UTC CE(S)T UTC+X
 #default-preset: UTC
 GROKBOT_TIMEZONE=UTC
 
-# Fester Abstand zu UTC in ganzen Stunden (-12 bis +14).
+# Fixed UTC offset in whole hours (-12 to +14).
 #when: GROKBOT_TIMEZONE=UTC+X
 #default-preset: +1
 GROKBOT_UTC_OFFSET=+1
 
-# Laufzeit als Container-root mit flüchtigem System für Paketinstallationen.
+# Run as container root with a temporary writable system layer for package installation.
 #choices: false true
 #default-preset: false
-#required: false oder true
+#required: false or true
 GROKBOT_ROOTMODE=false
 
-# Optionaler Textaustausch im selben Container.
+# Optional text sharing through MicroBin in the same container.
 #choices: false true
 #default-preset: false
 GROKBOT_MICROBIN_ENABLED=false
 
-# Ohne ausdrückliche Portnummer bleibt MicroBin nur intern erreichbar.
+# Leave the port empty to keep MicroBin on the container loopback.
 #container-port: GROKBOT_MICROBIN_PUBLISH_PORT 8080
 #when: GROKBOT_MICROBIN_ENABLED=true
 GROKBOT_MICROBIN_PUBLISH_PORT=
 
-# Speicher für Pastes und Anhänge.
+# Storage for pastes and attachments.
 #when: GROKBOT_MICROBIN_ENABLED=true
 #choices: tmpfs volume
 #default-preset: tmpfs
 GROKBOT_MICROBIN_STORAGE=tmpfs
 
-# Anzeige des Grok-Desktops im lokalen Fenster (1 = an).
+# Show the Grok desktop in a local window (1 = on).
 #choices: 1 0
 #default-preset: 1
 GROKBOT_LOCAL_WINDOW=1
 
-# Derselbe Desktop im Browser, auch ohne lokale grafische Sitzung.
+# Serve the same desktop in a browser, including on headless hosts.
 #choices: 1 0
 #default-preset: 0
 GROKBOT_NOVNC_ENABLED=0
 
-# Leeres Feld lässt noVNC auf dem internen Loopback.
+# Leave the port empty to keep noVNC on the container loopback.
 #container-port: GROKBOT_NOVNC_PUBLISH_PORT 6080
 #when: GROKBOT_NOVNC_ENABLED=1
 GROKBOT_NOVNC_PUBLISH_PORT=

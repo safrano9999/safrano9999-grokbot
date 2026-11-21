@@ -33,7 +33,7 @@ if [[ ${GROKBOT_NOVNC_ENABLED:-0} == 1 ]]; then
         kill -0 "$compositor" 2>/dev/null || break
         sleep .1
     done
-    [[ -n $WAYLAND_DISPLAY ]] || { echo "Der noVNC-Desktop konnte nicht starten." >&2; exit 1; }
+    [[ -n $WAYLAND_DISPLAY ]] || { echo "The noVNC desktop failed to start." >&2; exit 1; }
     dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR
     wayvnc --config=/dev/null --unix-socket "$XDG_RUNTIME_DIR/vnc.sock" &
     children+=("$!")
@@ -57,7 +57,7 @@ fi
 if [[ ${GROKBOT_MICROBIN_ENABLED:-false} == true ]]; then
     (
         umask 077
-        cd "${MICROBIN_DATA_DIR:?MicroBin-Datenordner fehlt}"
+        cd "${MICROBIN_DATA_DIR:?MicroBin data directory is not set}"
         exec microbin --bind 127.0.0.1 --port 8080 --editable --disable-telemetry
     ) &
     children+=("$!")
@@ -68,7 +68,7 @@ children+=("$launcher_pid")
 status=0
 wait -n -p finished "${children[@]}" || status=$?
 if [[ $finished != "$launcher_pid" ]]; then
-    echo "Ein Hilfsprozess der Grok-Sitzung wurde beendet (Status $status)." >&2
+    echo "A Grok session helper exited with status $status." >&2
     exit 1
 fi
 exit "$status"

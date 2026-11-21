@@ -8,11 +8,11 @@ case "${GROKBOT_DEFAULT_BROWSER:-}" in
         if [ ! -f "/usr/share/applications/$desktop" ]; then desktop=firefox.desktop; fi
         ;;
     chromium) desktop=chromium-browser.desktop ;;
-    *) echo "GROKBOT_DEFAULT_BROWSER muss firefox oder chromium sein." >&2; exit 2 ;;
+    *) echo "GROKBOT_DEFAULT_BROWSER must be firefox or chromium." >&2; exit 2 ;;
 esac
 
 if [ ! -f "/usr/share/applications/$desktop" ]; then
-    echo "Browser-Desktopdatei fehlt: $desktop" >&2
+    echo "Browser desktop entry not found: $desktop" >&2
     exit 1
 fi
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"

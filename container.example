@@ -6,11 +6,11 @@ CONTAINER_NAME=safrano9999-grokbot
 #default-preset: ${CONTAINER_NAME}-home:/home/bot
 GROKBOT_VOLUMES=${CONTAINER_NAME}-home:/home/bot
 
-# Eigener Zustand ausschließlich im Tailscale-Container.
+# Private node state for the Tailscale container.
 #default-preset: ${CONTAINER_NAME}-tailscale:/var/lib/tailscale
 TAILSCALE_VOLUMES=${CONTAINER_NAME}-tailscale:/var/lib/tailscale
 
-# Browserprofile: tmpfs für diese Sitzung, 1 für das dauerhafte Browser-Volume.
+# Browser profiles: tmpfs for this session, 1 for a persistent volume.
 #choices: 1 tmpfs
 #default-preset: tmpfs
 GROKBOT_FIREFOX_STORAGE=tmpfs
@@ -23,7 +23,7 @@ GROKBOT_CHROMIUM_STORAGE=tmpfs
 #repeat-freeform: ADDITIONAL_LINE
 ADDITIONAL_LINE=
 
-# Optionaler Host-Ordner, einzeln oder als Hostpfad:/share/Ziel[:ro|rw].
+# Optional host directory. Use a path on its own or host-path:/share/target[:ro|rw].
 #repeat-group: SHARED_FOLDER suffix02 SHARED_FOLDER
 #repeat-freeform: SHARED_FOLDER
 #default-preset: ~/grokbot-share:/share:rw
