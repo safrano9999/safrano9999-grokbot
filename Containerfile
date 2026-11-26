@@ -36,7 +36,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5 \
     dnf -y --setopt=install_weak_deps=False install chromium firefox google-noto-color-emoji-fonts foot gtk-layer-shell python3-gobject-base gobject-introspection
 
 # Keep the versioned Grok package above the browser binaries.
-ARG GROK_VERSION=1.2.3-1
+ARG GROK_VERSION=1.3.0-1
 RUN --mount=type=cache,target=/var/cache/libdnf5 \
     --mount=type=bind,source=grok-bot.repo,target=/tmp/grok-bot.repo \
     install -m 0644 /tmp/grok-bot.repo /etc/yum.repos.d/grok-bot.repo && \

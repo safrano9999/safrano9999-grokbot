@@ -2,7 +2,7 @@
 
 Run Grok Bot on an isolated Wayland desktop using rootless Podman. GitHub Actions publishes the private x86-64 image `ghcr.io/safrano9999/safrano9999-grokbot:latest`. Each successful build also gets a fixed `YYYY.MM.N` tag. The counter starts at 1 each UTC calendar month. Both tags point to the same image, and new configurations use `latest`.
 
-The image uses the same digest-pinned Fedora base as `fedora45-ai-safrano9999`. Grok Bot 1.2.3-1 comes from the vendor's signed RPM repository. The browsers are installed first, followed by Grok Bot. The final layer contains the project scripts and configuration templates under `/usr/local/share/safrano9999-grokbot/`. Run `./config.sh` and `./run` from the host checkout.
+The image uses the same digest-pinned Fedora base as `fedora45-ai-safrano9999`. Grok Bot 1.3.0-1 comes from the vendor's signed RPM repository. The browsers are installed first, followed by Grok Bot. The final layer contains the project scripts and configuration templates under `/usr/local/share/safrano9999-grokbot/`. Run `./config.sh` and `./run` from the host checkout.
 
 Use English for repository documentation, identifiers, metadata, comments and user-facing messages.
 
