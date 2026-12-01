@@ -52,7 +52,7 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
           docker run --rm --network none --entrypoint bash "$IMAGE:$GITHUB_SHA" -ec '
             test "$(id -u)" = 1000
-            test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" grok-bot)" = 1.3.0-1
+            test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" grok-bot)" = 1.4.0-1
             test -x /usr/bin/grok-bot
             scripts=/usr/local/share/safrano9999-grokbot
             for file in run config.sh config/config.sh with-browser bwrap desktop-session novnc-server launcher-menu; do test -x "$scripts/$file"; done
